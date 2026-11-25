@@ -8,6 +8,7 @@ import { AcheteurSpace } from './components/acheteur/AcheteurSpace'
 import { LivreurSpace } from './components/livreur/LivreurSpace'
 import { AdminSpace } from './components/admin/AdminSpace'
 import { ResearchPaperModal } from './components/common/ResearchPaperModal'
+import { MobileNavDock } from './components/common/MobileNavDock'
 import { ShieldCheck, Sparkles } from 'lucide-react'
 
 const MainContent: React.FC = () => {
@@ -60,7 +61,7 @@ const MainContent: React.FC = () => {
       <Header onOpenDoc={() => setIsDocModalOpen(true)} />
 
       {/* Contenu principal */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 relative z-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-8 pb-24 md:pb-8 relative z-10">
         {isStandaloneSeller ? (
           !isSellerLoggedIn ? (
             authMode === 'LOGIN' ? (
@@ -87,6 +88,9 @@ const MainContent: React.FC = () => {
         )}
       </main>
 
+      {/* Barre de navigation tactile mobile (Dock en bas) */}
+      <MobileNavDock />
+
       {/* Modal Mémoire de recherche & Conception SaaS */}
       <ResearchPaperModal
         isOpen={isDocModalOpen}
@@ -94,7 +98,7 @@ const MainContent: React.FC = () => {
       />
 
       {/* Pied de page Chronicle */}
-      <footer className="relative z-10 border-t border-white/[0.07] bg-black/40 backdrop-blur-xl py-8 mt-16">
+      <footer className="relative z-10 border-t border-white/[0.07] bg-black/40 backdrop-blur-xl py-8 mt-12 mb-16 md:mb-0">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div className="flex items-center gap-2.5">
             <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-black font-black text-[10px] shadow-sm shadow-emerald-500/30">

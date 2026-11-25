@@ -282,7 +282,7 @@ export const VendeurSpace: React.FC = () => {
             return (
               <div 
                 key={trx.id}
-                className="chronicle-card rounded-3xl p-5 sm:p-6 transition-all"
+                className="chronicle-card rounded-3xl p-4 sm:p-6 transition-all"
               >
                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4 pb-4 border-b border-white/[0.08]">
                   
@@ -318,8 +318,8 @@ export const VendeurSpace: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Décomposition financière Bento Box */}
-                  <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.08] flex flex-col sm:flex-row lg:flex-col justify-between sm:items-center lg:items-end gap-3 min-w-[250px]">
+                  {/* Décomposition financière Bento Box Mobile Responsive */}
+                  <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.08] flex flex-col sm:flex-row lg:flex-col justify-between sm:items-center lg:items-end gap-3 w-full lg:w-auto lg:min-w-[260px]">
                     <div className="text-left sm:text-right w-full">
                       <span className="text-[10px] uppercase font-bold text-slate-400 block font-mono">Total Séquestré</span>
                       <span className="text-2xl font-black font-mono text-emerald-400">

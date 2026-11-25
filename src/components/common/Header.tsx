@@ -49,11 +49,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenDoc }) => {
             </div>
 
             <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-lg sm:text-xl tracking-tight text-white font-mono">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="font-extrabold text-base sm:text-xl tracking-tight text-white font-mono">
                   NEKA<span className="text-emerald-400">LIVRAISON</span>
                 </span>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 shadow-xs">
+                <span className="hidden sm:inline-flex text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/25 shadow-xs">
                   {isStandaloneSeller ? 'Portail Vendeur' : 'Escrow Logistique'}
                 </span>
               </div>
@@ -66,10 +66,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenDoc }) => {
           </div>
 
           {/* Actions & Profil Vendeur / Séquestre */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             
             {isStandaloneSeller ? (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
                 <div className="hidden sm:flex flex-col text-right">
                   <span className="text-xs font-bold text-white tracking-wide">{sellerProfile.storeName}</span>
                   <span className="text-[11px] text-emerald-400 font-mono font-semibold">
@@ -80,7 +80,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenDoc }) => {
                 {isSellerLoggedIn && (
                   <button
                     onClick={sellerLogout}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border border-rose-500/20 transition-all"
+                    className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border border-rose-500/20 transition-all"
                     title="Se déconnecter"
                   >
                     <LogOut className="w-3.5 h-3.5" />
@@ -90,17 +90,18 @@ export const Header: React.FC<HeaderProps> = ({ onOpenDoc }) => {
 
                 <button
                   onClick={() => setIsStandaloneSeller(false)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-all"
+                  className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-all"
                   title="Revenir au mode simulateur"
                 >
                   <Layers className="w-3.5 h-3.5 text-slate-400" />
                   <span className="hidden sm:inline">Simulateur Rôles</span>
+                  <span className="sm:hidden text-[11px]">Simulateur</span>
                 </button>
               </div>
             ) : (
               <>
                 {/* Badge Séquestre Actif Luminous */}
-                <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs shadow-inner">
+                <div className="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-xs shadow-inner">
                   <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                   <Lock className="w-3.5 h-3.5 text-emerald-400" />
                   <span className="text-slate-400 font-medium">Séquestre :</span>
@@ -109,7 +110,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenDoc }) => {
 
                 <button
                   onClick={onOpenDoc}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all"
+                  className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all"
                   title="Mémoire de recherche & Conception SaaS"
                 >
                   <BookOpen className="w-3.5 h-3.5 text-emerald-400" />
@@ -118,7 +119,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenDoc }) => {
 
                 <button
                   onClick={resetDemoData}
-                  className="p-2 text-slate-400 hover:text-white hover:bg-white/[0.06] rounded-xl transition-all"
+                  className="p-1.5 sm:p-2 text-slate-400 hover:text-white hover:bg-white/[0.06] rounded-xl transition-all"
                   title="Réinitialiser les données démo"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
@@ -127,20 +128,21 @@ export const Header: React.FC<HeaderProps> = ({ onOpenDoc }) => {
                 {/* Bouton Chronicle Standalone Vendeur */}
                 <button
                   onClick={() => setIsStandaloneSeller(true)}
-                  className="chronicle-shimmer-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-black bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 shadow-lg shadow-emerald-500/20 hover:scale-[1.02] transition-all"
+                  className="chronicle-shimmer-btn flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold text-black bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 shadow-lg shadow-emerald-500/20 hover:scale-[1.02] transition-all whitespace-nowrap"
                   title="Accéder uniquement à l'espace vendeur"
                 >
                   <Store className="w-3.5 h-3.5" />
-                  <span>Portail Vendeur Seul</span>
+                  <span className="hidden sm:inline">Portail Vendeur Seul</span>
+                  <span className="sm:hidden text-[11px]">Vendeur</span>
                 </button>
               </>
             )}
           </div>
         </div>
 
-        {/* Barre de navigation segmentée Chronicle (Flottante & Frosted) */}
+        {/* Barre de navigation segmentée Chronicle Desktop */}
         {!isStandaloneSeller && (
-          <div className="py-2.5 overflow-x-auto border-t border-white/[0.06] flex items-center gap-2 no-scrollbar">
+          <div className="hidden md:flex py-2.5 overflow-x-auto border-t border-white/[0.06] items-center gap-2 no-scrollbar">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-widest pl-1 pr-2 whitespace-nowrap">
               Vue :
             </span>

@@ -65,21 +65,21 @@ export const CreateTransactionModal: React.FC<CreateTransactionModalProps> = ({ 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-[#0c0f18] text-white rounded-3xl shadow-2xl border border-white/[0.1] overflow-hidden my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-[#0c0f18] text-white rounded-3xl shadow-2xl border border-white/[0.1] overflow-hidden my-4 sm:my-8 max-h-[92vh] flex flex-col">
         
         {/* Glow orb */}
         <div className="pointer-events-none absolute -top-20 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl" />
         
         {/* En-tête modal Chronicle */}
-        <div className="relative z-10 flex items-center justify-between px-6 py-5 border-b border-white/[0.08] bg-white/[0.02]">
+        <div className="relative z-10 flex items-center justify-between px-5 sm:px-6 py-4 sm:py-5 border-b border-white/[0.08] bg-white/[0.02] shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+            <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
               <ShieldAlert className="w-5 h-5" />
             </div>
             <div>
               <h3 className="font-extrabold text-base sm:text-lg chronicle-title-gradient">Créer un Dossier de Séquestre Escrow</h3>
-              <p className="text-xs text-slate-400">Sécurisez votre vente convenue sur WhatsApp / Réseaux sociaux</p>
+              <p className="text-xs text-slate-400 hidden xs:block">Sécurisez votre vente convenue sur WhatsApp / Réseaux sociaux</p>
             </div>
           </div>
           <button
@@ -90,7 +90,7 @@ export const CreateTransactionModal: React.FC<CreateTransactionModalProps> = ({ 
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="relative z-10 p-6 sm:p-7 space-y-6">
+        <form onSubmit={handleSubmit} className="relative z-10 p-5 sm:p-7 space-y-5 overflow-y-auto flex-1">
           
           {/* Section 1 : Marchandise */}
           <div className="space-y-3">
