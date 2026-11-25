@@ -14,10 +14,16 @@ export interface GeoProof {
   timestamp: string
   latitude?: number
   longitude?: number
+  accuracyMeters?: number
   addressText: string
   photoUrl?: string
   notes?: string
   isOfflineCached?: boolean
+  geofenceMatch?: {
+    distanceMeters: number
+    isCompliant: boolean
+    message: string
+  }
 }
 
 export interface CallLog {

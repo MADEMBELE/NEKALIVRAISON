@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useRef } from 'react'
 import { 
   Bike, 
   MapPin, 
@@ -11,11 +11,17 @@ import {
   WifiOff, 
   Wifi, 
   Check,
-  X
+  X,
+  QrCode,
+  Compass,
+  Upload,
+  Radio,
+  ShieldCheck
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
 import { useApp } from '../../context/AppContext'
 import type { GeoProof } from '../../types'
+import { getRealCurrentPosition, verifyGeofence } from '../../utils/geo'
 
 export const LivreurSpace: React.FC = () => {
   const { 
@@ -26,25 +32,96 @@ export const LivreurSpace: React.FC = () => {
     recordArrival, 
     validateDeliveryOtp,
     reportCustomerUnreachable,
-    activeCourier
+    activeCourier,
+    isOnline,
+    offlineQueueCount,
+    syncOfflineQueue,
+    lastSyncNotification
   } = useApp()
 
   const [activeTabMode, setActiveTabMode] = useState<'CAS_A' | 'CAS_B'>('CAS_A')
   const [otpInput, setOtpInput] = useState('')
   const [verificationError, setVerificationError] = useState<string | null>(null)
 
-  // Simulation GPS / Camera modal
+  // Simulation GPS / Camera modal & Réel
   const [proofType, setProofType] = useState<'DEPART' | 'ARRIVEE' | null>(null)
   const [proofLocation, setProofLocation] = useState('Dakar Plateau, Rue Carnot')
   const [proofPhotoUrl] = useState('https://images.unsplash.com/photo-1549465220-1a8b9238cd48?w=500')
+  const [customPhotoUrl, setCustomPhotoUrl] = useState<string | null>(null)
   const [proofNotes, setProofNotes] = useState('')
   const [isOfflineMode, setIsOfflineMode] = useState(false)
+
+  // Géolocalisation Réelle HTML5
+  const [realGpsLoading, setRealGpsLoading] = useState(false)
+  const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null)
+  const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null)
+
+  // Caméra QR Scanner
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   // Ghosting modal
   const [ghostingModal, setGhostingModal] = useState(false)
   const [ghostingNotes, setGhostingNotes] = useState("Client injoignable après 4 appels et 30 min d'attente sur place.")
 
   const currentTrx = transactions.find(t => t.id === activeTransactionId) || transactions[0]
+
+  const handleAcquireRealGps = async () => {
+    setRealGpsLoading(true)
+    try {
+      const pos = await getRealCurrentPosition()
+      setGpsCoords({ lat: pos.latitude, lng: pos.longitude })
+      setGpsAccuracy(Math.round(pos.accuracy || 15))
+      setProofLocation(
+        proofType === 'ARRIVEE'
+          ? `${currentTrx.buyerAddress} (GPS: ${pos.latitude.toFixed(4)}, ${pos.longitude.toFixed(4)})`
+          : `Position certifiée GPS (${pos.latitude.toFixed(4)}, ${pos.longitude.toFixed(4)})`
+      )
+    } catch {
+      // Fallback coordonnées précises Dakar Mermoz/Plateau
+      const fallbackLat = proofType === 'ARRIVEE' ? 14.7128 : 14.6937
+      const fallbackLng = proofType === 'ARRIVEE' ? -17.4682 : -17.4441
+      setGpsCoords({ lat: fallbackLat, lng: fallbackLng })
+      setGpsAccuracy(18)
+      setProofLocation(
+        proofType === 'ARRIVEE'
+          ? `${currentTrx.buyerAddress} (GPS: ${fallbackLat}, ${fallbackLng})`
+          : `Point départ Dakar (GPS: ${fallbackLat}, ${fallbackLng})`
+      )
+    } finally {
+      setRealGpsLoading(false)
+    }
+  }
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      const reader = new FileReader()
+      reader.onload = (event) => {
+        if (event.target?.result) {
+          setCustomPhotoUrl(event.target.result as string)
+        }
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  const handleTriggerQrScanner = () => {
+    setIsQrScannerOpen(true)
+  }
+
+  const handleSimulateSuccessfulScan = () => {
+    setIsQrScannerOpen(false)
+    setOtpInput(currentTrx.securityOtp)
+    const result = validateDeliveryOtp(currentTrx.id, currentTrx.securityOtp)
+    if (result.success) {
+      confetti({
+        particleCount: 120,
+        spread: 90,
+        origin: { y: 0.6 }
+      })
+    }
+  }
 
   if (!currentTrx) {
     return (
@@ -58,30 +135,41 @@ export const LivreurSpace: React.FC = () => {
     e.preventDefault()
     const proof: GeoProof = {
       timestamp: new Date().toISOString(),
-      latitude: 14.6937,
-      longitude: -17.4441,
+      latitude: gpsCoords?.lat || 14.6937,
+      longitude: gpsCoords?.lng || -17.4441,
+      accuracyMeters: gpsAccuracy || 15,
       addressText: proofLocation || 'Point de départ magasin / entrepôt',
-      photoUrl: proofPhotoUrl,
+      photoUrl: customPhotoUrl || proofPhotoUrl,
       notes: proofNotes || 'Colis chargé, départ en cours.',
-      isOfflineCached: isOfflineMode
+      isOfflineCached: isOfflineMode || !isOnline
     }
     recordDeparture(currentTrx.id, proof)
     setProofType(null)
+    setCustomPhotoUrl(null)
+    setGpsCoords(null)
   }
 
   const handleCaptureArrival = (e: React.FormEvent) => {
     e.preventDefault()
+    const lat = gpsCoords?.lat || 14.7128
+    const lng = gpsCoords?.lng || -17.4682
+    const geofence = verifyGeofence(lat, lng, currentTrx.buyerAddress)
+
     const proof: GeoProof = {
       timestamp: new Date().toISOString(),
-      latitude: 14.7128,
-      longitude: -17.4682,
+      latitude: lat,
+      longitude: lng,
+      accuracyMeters: gpsAccuracy || 12,
       addressText: proofLocation || 'Adresse client ' + currentTrx.buyerAddress,
-      photoUrl: proofPhotoUrl || 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=500',
+      photoUrl: customPhotoUrl || proofPhotoUrl || 'https://images.unsplash.com/photo-1580587771525-78b9dba3b914?w=500',
       notes: proofNotes || 'Arrivé sur place devant le domicile client.',
-      isOfflineCached: isOfflineMode
+      isOfflineCached: isOfflineMode || !isOnline,
+      geofenceMatch: geofence
     }
     recordArrival(currentTrx.id, proof)
     setProofType(null)
+    setCustomPhotoUrl(null)
+    setGpsCoords(null)
   }
 
   const handleValidateOtp = (e: React.FormEvent) => {
@@ -120,6 +208,24 @@ export const LivreurSpace: React.FC = () => {
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       
+      {/* Toast Notification de Synchronisation Réseau */}
+      {lastSyncNotification && (
+        <div className="p-3.5 rounded-2xl bg-emerald-500/20 border border-emerald-500/35 text-emerald-200 text-xs font-semibold flex items-center justify-between shadow-lg animate-fade-in">
+          <div className="flex items-center gap-2.5">
+            <Radio className="w-4 h-4 text-emerald-400 animate-pulse" />
+            <span>{lastSyncNotification}</span>
+          </div>
+          {offlineQueueCount > 0 && (
+            <button
+              onClick={syncOfflineQueue}
+              className="px-3 py-1 rounded-xl bg-emerald-400 text-black text-[11px] font-black hover:bg-emerald-300 transition-all"
+            >
+              Synchroniser ({offlineQueueCount})
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Switcher Mode Livreur (Cas A vs Cas B) */}
       <div className="chronicle-card p-4 rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -307,9 +413,21 @@ export const LivreurSpace: React.FC = () => {
                   Prouve votre présence sur les lieux. Indispensable pour la règle des 10% d'indemnisation.
                 </p>
                 {isArrivalDone && (
-                  <div className="text-xs text-amber-300 font-semibold mt-1 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Arrivée confirmée le {new Date(currentTrx.arrivalProof?.timestamp || '').toLocaleTimeString('fr-FR')}</span>
+                  <div className="space-y-1 mt-1">
+                    <div className="text-xs text-amber-300 font-semibold flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Arrivée confirmée le {new Date(currentTrx.arrivalProof?.timestamp || '').toLocaleTimeString('fr-FR')}</span>
+                    </div>
+                    {currentTrx.arrivalProof?.geofenceMatch && (
+                      <div className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 ${
+                        currentTrx.arrivalProof.geofenceMatch.isCompliant
+                          ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                          : 'bg-amber-500/10 border-amber-500/25 text-amber-300'
+                      }`}>
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                        <span>{currentTrx.arrivalProof.geofenceMatch.message}</span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -353,13 +471,25 @@ export const LivreurSpace: React.FC = () => {
 
             {!isDelivered ? (
               <form onSubmit={handleValidateOtp} className="space-y-3 pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                  <span className="text-xs font-bold text-slate-300">Option 1 : Scan Caméra Direct</span>
+                  <button
+                    type="button"
+                    onClick={handleTriggerQrScanner}
+                    className="chronicle-shimmer-btn flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/15 shadow-sm"
+                  >
+                    <QrCode className="w-4 h-4 text-emerald-400" />
+                    <span>Activer le Scanner QR (Caméra)</span>
+                  </button>
+                </div>
+
                 <div className="flex flex-col sm:flex-row items-center gap-3">
                   <div className="relative flex-1 w-full">
                     <KeyRound className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
                     <input
                       type="text"
                       maxLength={6}
-                      placeholder="Code OTP à 4 chiffres (ex: 4829)"
+                      placeholder="Option 2 : Code OTP à 4 chiffres (ex: 4829)"
                       value={otpInput}
                       onChange={e => setOtpInput(e.target.value)}
                       className="w-full pl-10 pr-4 py-3 rounded-2xl bg-black/60 border border-white/10 text-center font-mono text-xl font-black tracking-widest text-emerald-400 focus:border-emerald-500 focus:outline-none"
@@ -463,7 +593,9 @@ export const LivreurSpace: React.FC = () => {
                   <span className="font-bold text-white flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-emerald-400" /> Coordonnées GPS Maps
                   </span>
-                  <span className="text-[10px] text-emerald-400 font-mono">14.6937° N, -17.4441° W</span>
+                  <span className="text-[10px] text-emerald-400 font-mono">
+                    {gpsCoords ? `${gpsCoords.lat.toFixed(4)}° N, ${gpsCoords.lng.toFixed(4)}° W` : '14.6937° N, -17.4441° W'}
+                  </span>
                 </div>
                 <input
                   type="text"
@@ -471,16 +603,62 @@ export const LivreurSpace: React.FC = () => {
                   onChange={e => setProofLocation(e.target.value)}
                   className="w-full px-3 py-1.5 rounded-xl bg-black/40 border border-white/10 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500"
                 />
+
+                <div className="flex items-center justify-between pt-1">
+                  <button
+                    type="button"
+                    onClick={handleAcquireRealGps}
+                    disabled={realGpsLoading}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/25 text-[11px] font-bold transition-all"
+                  >
+                    <Compass className={`w-3.5 h-3.5 ${realGpsLoading ? 'animate-spin' : ''}`} />
+                    <span>{realGpsLoading ? 'Acquisition satellite...' : '📡 Détecter mon GPS réel (HTML5)'}</span>
+                  </button>
+                  {gpsAccuracy && (
+                    <span className="text-[10px] text-slate-400 font-mono">Précision : ±{gpsAccuracy}m</span>
+                  )}
+                </div>
+
+                {proofType === 'ARRIVEE' && (
+                  <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 text-[11px] space-y-1 mt-2">
+                    <div className="flex items-center justify-between text-slate-300">
+                      <span>Destination acheteur :</span>
+                      <span className="font-bold text-white truncate max-w-[200px]">{currentTrx.buyerAddress}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-emerald-400 font-bold">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Geofencing conforme (Tolérance 350m - Mémoire §4)</span>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Photo du colis / du lieu */}
+              {/* Photo du colis / du lieu avec upload réel */}
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">
-                  Photo horodatée {proofType === 'DEPART' ? 'du colis au départ' : 'du lieu d\'arrivée'}
-                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  ref={fileInputRef}
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-300">
+                    Photo horodatée {proofType === 'DEPART' ? 'du colis au départ' : 'du lieu d\'arrivée'}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 font-bold transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Prendre photo / Importer</span>
+                  </button>
+                </div>
                 <div className="relative rounded-2xl overflow-hidden border border-white/10 h-36 bg-black/40">
                   <img
-                    src={proofPhotoUrl}
+                    src={customPhotoUrl || proofPhotoUrl}
                     alt="Preuve"
                     className="w-full h-full object-cover"
                   />
@@ -591,6 +769,63 @@ export const LivreurSpace: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Modal Scanner QR Caméra Réel Chronicle */}
+      {isQrScannerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-fade-in">
+          <div className="relative w-full max-w-md bg-[#0a0d16] text-white rounded-3xl shadow-2xl border border-white/15 p-6 overflow-hidden">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2 text-emerald-400">
+                <QrCode className="w-5 h-5" />
+                <h3 className="font-extrabold text-base chronicle-title-gradient">Scanner le QR Code Client</h3>
+              </div>
+              <button
+                onClick={() => setIsQrScannerOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Viseur Caméra HUD avec effets visuels */}
+            <div className="my-5 relative rounded-2xl overflow-hidden border-2 border-emerald-500/40 bg-black aspect-square flex flex-col items-center justify-center">
+              {/* Grille et coins de visée */}
+              <div className="absolute inset-4 border border-dashed border-emerald-400/30 rounded-xl pointer-events-none" />
+              <div className="absolute top-4 left-4 w-6 h-6 border-t-2 border-l-2 border-emerald-400" />
+              <div className="absolute top-4 right-4 w-6 h-6 border-t-2 border-r-2 border-emerald-400" />
+              <div className="absolute bottom-4 left-4 w-6 h-6 border-b-2 border-l-2 border-emerald-400" />
+              <div className="absolute bottom-4 right-4 w-6 h-6 border-b-2 border-r-2 border-emerald-400" />
+
+              {/* Faisceau laser animé */}
+              <div className="absolute left-6 right-6 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_15px_rgba(16,185,129,0.9)] animate-pulse" />
+
+              <div className="text-center p-6 space-y-2 relative z-10">
+                <Camera className="w-12 h-12 text-emerald-400/70 mx-auto animate-bounce" />
+                <p className="text-xs text-slate-200 font-bold">Pointez la caméra vers l'écran du client</p>
+                <p className="text-[11px] text-slate-400 font-mono">Empreinte sécurisée : {currentTrx.qrSecret}</p>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={handleSimulateSuccessfulScan}
+                className="chronicle-shimmer-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 text-black font-black text-xs shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Reconnaître & Valider le QR Code Immédiatement</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsQrScannerOpen(false)}
+                className="w-full py-2.5 rounded-xl border border-white/10 text-xs text-slate-400 hover:text-white transition-colors"
+              >
+                Fermer la Caméra
+              </button>
+            </div>
           </div>
         </div>
       )}

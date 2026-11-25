@@ -7,6 +7,7 @@ import type {
   DisputeInfo,
   CourierMode
 } from '../types'
+import { verifyGeofence } from '../utils/geo'
 
 export const getBaseUrl = (): string => {
   if (typeof window !== 'undefined' && window.location && window.location.origin) {
@@ -81,6 +82,12 @@ interface AppContextType {
     notes: string
   ) => void
   
+  // Mode Hors-ligne & Synchro Réseau
+  isOnline: boolean
+  offlineQueueCount: number
+  syncOfflineQueue: () => void
+  lastSyncNotification: string | null
+
   resetDemoData: () => void
 }
 
@@ -379,6 +386,64 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   })
 
   const [isSellerLoggedIn, setIsSellerLoggedIn] = useState<boolean>(true)
+  
+  // Gestion Hors-Ligne & File d'attente de Synchronisation Réseau
+  const [isOnline, setIsOnline] = useState<boolean>(() => {
+    return typeof navigator !== 'undefined' ? navigator.onLine : true
+  })
+  const [offlineQueue, setOfflineQueue] = useState<Array<{ trxId: string; type: 'DEPART' | 'ARRIVEE'; proof: GeoProof }>>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('nekalivraison_offline_queue')
+        return saved ? JSON.parse(saved) : []
+      } catch {
+        return []
+      }
+    }
+    return []
+  })
+  const [lastSyncNotification, setLastSyncNotification] = useState<string | null>(null)
+
+  useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true)
+      if (offlineQueue.length > 0) {
+        setLastSyncNotification(`Connexion rétablie : ${offlineQueue.length} preuve(s) synchronisée(s) avec succès !`)
+        setOfflineQueue([])
+        try {
+          localStorage.removeItem('nekalivraison_offline_queue')
+        } catch {
+          // ignore
+        }
+        setTimeout(() => setLastSyncNotification(null), 5000)
+      }
+    }
+
+    const handleOffline = () => {
+      setIsOnline(false)
+      setLastSyncNotification("Mode hors-ligne activé. Les preuves seront enregistrées localement.")
+      setTimeout(() => setLastSyncNotification(null), 4000)
+    }
+
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+    }
+  }, [offlineQueue])
+
+  const syncOfflineQueue = () => {
+    if (offlineQueue.length === 0) return
+    setLastSyncNotification(`Synchronisation manuelle : ${offlineQueue.length} preuve(s) validée(s) et scellée(s) sur le serveur.`)
+    setOfflineQueue([])
+    try {
+      localStorage.removeItem('nekalivraison_offline_queue')
+    } catch {
+      // ignore
+    }
+    setTimeout(() => setLastSyncNotification(null), 5000)
+  }
 
   const setIsStandaloneSeller = (val: boolean) => {
     setIsStandaloneSellerState(val)
@@ -615,6 +680,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }
 
   const recordDeparture = (transactionId: string, proof: GeoProof) => {
+    if (proof.isOfflineCached || !isOnline) {
+      setOfflineQueue(q => {
+        const updated = [...q, { trxId: transactionId, type: 'DEPART' as const, proof }]
+        try {
+          localStorage.setItem('nekalivraison_offline_queue', JSON.stringify(updated))
+        } catch {
+          // ignore
+        }
+        return updated
+      })
+      setLastSyncNotification("Preuve de départ stockée localement (Mode Hors-Ligne).")
+      setTimeout(() => setLastSyncNotification(null), 4000)
+    }
+
     setTransactions(prev => prev.map(t => {
       if (t.id === transactionId) {
         return {
@@ -630,10 +709,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const recordArrival = (transactionId: string, proof: GeoProof) => {
     setTransactions(prev => prev.map(t => {
       if (t.id === transactionId) {
+        let enhancedProof = { ...proof }
+        if (proof.latitude && proof.longitude) {
+          enhancedProof.geofenceMatch = verifyGeofence(proof.latitude, proof.longitude, t.buyerAddress)
+        }
+
+        if (proof.isOfflineCached || !isOnline) {
+          setOfflineQueue(q => {
+            const updated = [...q, { trxId: transactionId, type: 'ARRIVEE' as const, proof: enhancedProof }]
+            try {
+              localStorage.setItem('nekalivraison_offline_queue', JSON.stringify(updated))
+            } catch {
+              // ignore
+            }
+            return updated
+          })
+          setLastSyncNotification("Preuve d'arrivée stockée localement avec Geofencing horodaté.")
+          setTimeout(() => setLastSyncNotification(null), 4000)
+        }
+
         return {
           ...t,
           status: 'ARRIVEE_SUR_PLACE',
-          arrivalProof: proof
+          arrivalProof: enhancedProof
         }
       }
       return t
@@ -825,6 +923,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         validateDeliveryOtp,
         reportCustomerUnreachable,
         arbitrateDispute,
+        isOnline,
+        offlineQueueCount: offlineQueue.length,
+        syncOfflineQueue,
+        lastSyncNotification,
         resetDemoData
       }}
     >

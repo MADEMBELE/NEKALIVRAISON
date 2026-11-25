@@ -4,7 +4,8 @@ import {
   CheckCircle2, 
   XCircle, 
   MapPin, 
-  PhoneCall
+  PhoneCall,
+  ShieldCheck
 } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 
@@ -235,9 +236,19 @@ export const AdminSpace: React.FC = () => {
                       )}
                     </div>
                     {selectedTrx.arrivalProof ? (
-                      <div className="text-[11px] text-slate-300 space-y-0.5">
+                      <div className="text-[11px] text-slate-300 space-y-1">
                         <p>Horodatage : {new Date(selectedTrx.arrivalProof.timestamp).toLocaleString('fr-FR')}</p>
                         <p>Lieu : {selectedTrx.arrivalProof.addressText}</p>
+                        {selectedTrx.arrivalProof.geofenceMatch && (
+                          <div className={`mt-1.5 p-2 rounded-xl text-[11px] font-bold border flex items-center gap-1.5 ${
+                            selectedTrx.arrivalProof.geofenceMatch.isCompliant
+                              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                              : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                          }`}>
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                            <span>Geofencing : {selectedTrx.arrivalProof.geofenceMatch.message}</span>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <p className="text-[11px] text-rose-400">Arrivée non justifiée.</p>

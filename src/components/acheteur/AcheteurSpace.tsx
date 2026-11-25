@@ -14,7 +14,10 @@ import {
   Check, 
   RotateCcw, 
   ArrowRight,
-  X
+  X,
+  FileText,
+  Printer,
+  Download
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import confetti from 'canvas-confetti'
@@ -37,6 +40,11 @@ export const AcheteurSpace: React.FC = () => {
   const [selectedPaymentProvider, setSelectedPaymentProvider] = useState<'Wave' | 'Orange Money' | 'Free Money'>('Wave')
   const [buyerPhoneNumber, setBuyerPhoneNumber] = useState('+221 78 456 78 90')
   const [isDepositing, setIsDepositing] = useState(false)
+  const [webhookSimulationStep, setWebhookSimulationStep] = useState<'IDLE' | 'SENDING_PUSH' | 'WEBHOOK_RECEIVED'>('IDLE')
+  const [webhookReference, setWebhookReference] = useState(`TX-${Math.floor(10000000 + Math.random() * 90000000)}`)
+
+  // Attestation de séquestre
+  const [isCertificateModalOpen, setIsCertificateModalOpen] = useState(false)
   
   // Litige
   const [disputeModalOpen, setDisputeModalOpen] = useState(false)
@@ -57,16 +65,24 @@ export const AcheteurSpace: React.FC = () => {
 
   const handleExecuteDeposit = () => {
     setIsDepositing(true)
+    setWebhookSimulationStep('SENDING_PUSH')
+    const ref = `${selectedPaymentProvider.toUpperCase().replace(/\s+/g, '_')}_${Math.floor(10000000 + Math.random() * 90000000)}`
+    setWebhookReference(ref)
+
     setTimeout(() => {
-      depositEscrowFunds(currentTrx.id, selectedPaymentProvider)
-      setIsDepositing(false)
-      setDepositModalOpen(false)
-      confetti({
-        particleCount: 100,
-        spread: 80,
-        origin: { y: 0.6 }
-      })
-    }, 1000)
+      setWebhookSimulationStep('WEBHOOK_RECEIVED')
+      setTimeout(() => {
+        depositEscrowFunds(currentTrx.id, selectedPaymentProvider)
+        setIsDepositing(false)
+        setDepositModalOpen(false)
+        setWebhookSimulationStep('IDLE')
+        confetti({
+          particleCount: 110,
+          spread: 80,
+          origin: { y: 0.6 }
+        })
+      }, 1000)
+    }, 1200)
   }
 
   const handleCopyOtp = () => {
@@ -394,6 +410,16 @@ export const AcheteurSpace: React.FC = () => {
                   <strong>Avertissement :</strong> La communication du code déclenche le transfert irrévocable des fonds au vendeur et au coursier.
                 </p>
               </div>
+
+              {/* Bouton Attestation de Séquestre */}
+              <button
+                type="button"
+                onClick={() => setIsCertificateModalOpen(true)}
+                className="w-full py-2.5 px-4 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs"
+              >
+                <FileText className="w-4 h-4 text-emerald-400" />
+                <span>Consulter / Imprimer l'Attestation de Séquestre</span>
+              </button>
             </div>
           )}
 
@@ -581,6 +607,20 @@ export const AcheteurSpace: React.FC = () => {
                 </p>
               </div>
 
+              {isDepositing && (
+                <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 space-y-1">
+                  <div className="flex items-center gap-2 font-bold text-emerald-300">
+                    <div className="w-3.5 h-3.5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+                    <span>
+                      {webhookSimulationStep === 'SENDING_PUSH'
+                        ? `Demande Push USSD envoyée vers ${buyerPhoneNumber}...`
+                        : `Webhook ${selectedPaymentProvider} confirmé (Réf: ${webhookReference})`}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300">Immobilisation des {currentTrx.totalAmount.toLocaleString()} FCFA sur le compte séquestre.</p>
+                </div>
+              )}
+
               <button
                 type="button"
                 onClick={handleExecuteDeposit}
@@ -590,7 +630,7 @@ export const AcheteurSpace: React.FC = () => {
                 {isDepositing ? (
                   <>
                     <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                    <span>Blocage en cours sur le compte séquestre...</span>
+                    <span>Traitement Webhook Mobile Money...</span>
                   </>
                 ) : (
                   <>
@@ -684,6 +724,118 @@ export const AcheteurSpace: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Modal Attestation Officielle de Séquestre */}
+      {isCertificateModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md overflow-y-auto animate-fade-in">
+          <div className="relative w-full max-w-2xl bg-[#0c101d] text-white rounded-3xl shadow-2xl border border-white/15 p-6 sm:p-8 my-8 overflow-hidden">
+            {/* Boutons d'action en-tête */}
+            <div className="flex items-center justify-between pb-4 border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base text-white">Attestation de Séquestre Logistique</h3>
+                  <p className="text-[11px] text-slate-400">Récépissé officiel de consignation numérique UEMOA</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsCertificateModalOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Corps de l'attestation imprimable */}
+            <div className="my-6 p-6 rounded-2xl bg-white/[0.03] border border-white/10 space-y-5 text-xs text-slate-300 leading-relaxed">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pb-4 border-b border-white/10">
+                <div>
+                  <span className="text-[10px] text-slate-500 uppercase tracking-widest font-mono">Dossier de Séquestre</span>
+                  <div className="text-xl font-black text-white font-mono">{currentTrx.code}</div>
+                </div>
+                <div className="sm:text-right">
+                  <span className="text-[10px] text-slate-500 uppercase tracking-widest font-mono">Émis le</span>
+                  <div className="font-mono text-slate-300">{new Date(currentTrx.paidAt || currentTrx.createdAt).toLocaleString('fr-FR')}</div>
+                </div>
+              </div>
+
+              {/* Mentions parties */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-3 rounded-xl bg-black/40 border border-white/6">
+                  <strong className="block text-white">Acheteur (Consignataire)</strong>
+                  <span className="text-slate-400">{currentTrx.buyerName || 'Client'}</span>
+                  <p className="text-[11px] text-slate-500 font-mono mt-0.5">{currentTrx.buyerPhone}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-black/40 border border-white/6">
+                  <strong className="block text-white">Vendeur Bénéficiaire</strong>
+                  <span className="text-slate-400">{currentTrx.sellerName}</span>
+                  <p className="text-[11px] text-slate-500 font-mono mt-0.5">{currentTrx.sellerPhone}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-black/40 border border-white/6">
+                  <strong className="block text-emerald-400">Opérateur Coursier</strong>
+                  <span className="text-slate-300">{currentTrx.courierName}</span>
+                  <p className="text-[11px] text-slate-500 font-mono mt-0.5">{currentTrx.courierPhone}</p>
+                </div>
+              </div>
+
+              {/* Tableau comptable certifié */}
+              <div className="p-4 rounded-xl bg-black/50 border border-white/8 space-y-2">
+                <div className="flex justify-between pb-2 border-b border-white/6 font-bold text-white">
+                  <span>Désignation</span>
+                  <span>Montant (FCFA)</span>
+                </div>
+                <div className="flex justify-between text-slate-400">
+                  <span>1. Marchandise ({currentTrx.itemTitle})</span>
+                  <span className="font-mono">{currentTrx.itemAmount.toLocaleString()} F</span>
+                </div>
+                <div className="flex justify-between text-slate-400">
+                  <span>2. Frais annexes & emballage</span>
+                  <span className="font-mono">{currentTrx.saleFee.toLocaleString()} F</span>
+                </div>
+                <div className="flex justify-between text-emerald-400 font-semibold">
+                  <span>3. Course de livraison garantie</span>
+                  <span className="font-mono">{currentTrx.deliveryFee.toLocaleString()} F</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-white/10 font-black text-white text-sm">
+                  <span>Total Consigné sous Séquestre</span>
+                  <span className="font-mono text-emerald-400">{currentTrx.totalAmount.toLocaleString()} FCFA</span>
+                </div>
+              </div>
+
+              {/* Sceau de conformité */}
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex flex-col sm:flex-row items-center justify-between text-[11px] gap-2">
+                <div className="flex items-center gap-2 text-emerald-300">
+                  <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <span>Conforme aux règles de séquestre logistique et d'indemnisation anti-ghosting 10%.</span>
+                </div>
+                <span className="font-mono font-bold text-slate-400">Réf: {webhookReference}</span>
+              </div>
+            </div>
+
+            {/* Actions modal */}
+            <div className="flex items-center justify-between gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/10 transition-colors"
+              >
+                <Printer className="w-4 h-4 text-emerald-400" />
+                <Download className="w-3.5 h-3.5 text-slate-400" />
+                <span>Imprimer / Sauvegarder PDF</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsCertificateModalOpen(false)}
+                className="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-black font-extrabold text-xs transition-colors"
+              >
+                Fermer
+              </button>
+            </div>
           </div>
         </div>
       )}
