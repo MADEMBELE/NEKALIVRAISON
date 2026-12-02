@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: nekalivraison
+    ports:
+      - "5432:5432"
+    volumes:
+      - neka_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d nekalivraison"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: .
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/nekalivraison
+      CHALLENGE_SECRET: ${CHALLENGE_SECRET:-dev-secret-change-me}
+      CHALLENGE_TTL_SECONDS: ${CHALLENGE_TTL_SECONDS:-120}
+      FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-0.45}
+      BIND_ADDR: 0.0.0.0:8080
+      RUST_LOG: ${RUST_LOG:-info}
+    ports:
+      - "8081:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  neka_pgdata:

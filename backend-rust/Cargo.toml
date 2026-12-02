@@ -1,0 +1,31 @@
+[package]
+name = "nekalivraison-backend"
+version = "0.1.0"
+edition = "2021"
+description = "Backend Rust pour NEKALIVRAISON : escrow logistique et verification faciale face-only du livreur"
+
+[dependencies]
+axum = "0.7"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.5", features = ["cors"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.8", features = ["runtime-tokio", "postgres", "macros", "migrate", "chrono", "uuid"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"
+
+# Pour brancher le vrai modele, remplacer le stub dans src/services/face_verification.rs :
+# ort = { version = "1", features = ["load-dynamic"] }
+# image = "0.25"
+# ndarray = "0.16"
+
+[profile.release]
+opt-level = 3
+lto = true
