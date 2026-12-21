@@ -1,4 +1,5 @@
-import * as admin from 'firebase-admin';
+import admin from 'firebase-admin';
+import type { ServiceAccount } from 'firebase-admin';
 import { createApp } from './lib/app.js';
 
 const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -6,7 +7,7 @@ const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!admin.apps.length) {
   if (serviceAccountJson) {
     admin.initializeApp({
-      credential: admin.credential.cert(JSON.parse(serviceAccountJson) as admin.ServiceAccount),
+      credential: admin.credential.cert(JSON.parse(serviceAccountJson) as ServiceAccount),
     });
   } else {
     // Fonctionne en local avec GOOGLE_APPLICATION_CREDENTIALS.
