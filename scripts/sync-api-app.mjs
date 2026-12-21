@@ -5,5 +5,5 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-copyFileSync(resolve(root, 'functions/src/app.ts'), resolve(root, 'api/_app.ts'));
-console.log('api/_app.ts synchronise depuis functions/src/app.ts');
+copyFileSync(resolve(root, 'functions/src/app.ts'), resolve(root, 'api/lib/app.ts'));
+console.log('api/lib/app.ts synchronise depuis functions/src/app.ts');
