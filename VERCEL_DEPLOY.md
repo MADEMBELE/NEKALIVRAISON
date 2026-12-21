@@ -2,9 +2,9 @@
 
 ## Architecture retenue
 
-- **Frontend** : Firebase Hosting (`dist`), SPA.
-- **Backend** : Vercel Function Node.js (`api/[...path].ts`) servant l’app Express partagée `functions/src/app.ts`.
+- **Frontend + Backend** : un seul projet Vercel (Vite `dist` + Function Node.js `api/[...path].ts` servant l’app Express partagée `functions/src/app.ts`).
 - **Base** : Firestore du projet Firebase `nekalivraison` (plan Spark suffisant), accès via compte de service Admin SDK.
+- Firebase Hosting reste configuré en secours (`firebase.json`), mais n’est plus la cible principale.
 - Les `firestore.rules` restent en `deny` : seul le backend (serveur) accède à Firestore.
 
 Le code est factorisé :
@@ -25,8 +25,9 @@ Le backend est monté sous `/api` sur Vercel :
 - `POST .../api/v1/webhooks/saspay`
 - `GET/POST .../api/v1/couriers/:id/face/*`
 
-Le frontend utilise `VITE_API_BASE_URL=https://<projet>.vercel.app/api`
-(`src/utils/api.ts` ajoute ensuite `/v1/...`).
+Le frontend utilise `VITE_API_BASE_URL=/api` (même origine, `src/utils/api.ts`
+ajoute ensuite `/v1/...`). En local, la variable reste absente et le proxy Vite
+redirige `/v1` vers `vercel dev`.
 
 ## Variables d’environnement Vercel (production)
 
@@ -39,6 +40,7 @@ Le frontend utilise `VITE_API_BASE_URL=https://<projet>.vercel.app/api`
 | `SASPAY_FEE_CHARGE_MODE` | `backend-rust/.env` (`DEDUCTED`) |
 | `SASPAY_DEV_MODE` | `backend-rust/.env` (`true` pour la démo) |
 | `FIREBASE_SERVICE_ACCOUNT` | JSON d’un compte de service Firebase (à créer dans la console) |
+| `VITE_API_BASE_URL` | `/api` (ajouté automatiquement par le script) |
 
 Commande groupée (valeurs jamais affichées) :
 
@@ -69,12 +71,11 @@ Comptes de service → Générer une nouvelle clé privée. Ne jamais committer 
    npx --yes vercel@latest deploy --prod
    ```
 
-4. Déployer le frontend (après avoir relayé `VITE_API_BASE_URL` au build) :
+4. L’import Vercel déploie en une seule fois le frontend Vite et l’API (`api/**`).
+   Le cas échéant, déployer aussi les règles Firestore depuis la machine locale :
 
    ```powershell
-   $env:VITE_API_BASE_URL='https://<projet>.vercel.app/api'
-   npm run build
-   firebase deploy --only hosting,firestore:rules,firestore:indexes
+   firebase deploy --only firestore:rules,firestore:indexes
    ```
 
 ## Développement local

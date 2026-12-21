@@ -31,8 +31,12 @@ $keys = @(
     'SASPAY_WEBHOOK_SECRET',
     'SASPAY_API_BASE_URL',
     'SASPAY_FEE_CHARGE_MODE',
-    'SASPAY_DEV_MODE'
+    'SASPAY_DEV_MODE',
+    'VITE_API_BASE_URL'
 )
+
+# Frontend et API sont servis par le meme projet Vercel : appels same-origin /api.
+$values['VITE_API_BASE_URL'] = '/api'
 
 $tmp = Join-Path $env:TEMP ('neka-vercel-env-' + [guid]::NewGuid().ToString('N') + '.txt')
 
