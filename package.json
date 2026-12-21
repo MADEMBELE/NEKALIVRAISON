@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/sync-api-app.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "typecheck:api": "tsc -p tsconfig.api.json --noEmit"

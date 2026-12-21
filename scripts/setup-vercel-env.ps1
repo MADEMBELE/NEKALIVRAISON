@@ -42,10 +42,17 @@ $tmp = Join-Path $env:TEMP ('neka-vercel-env-' + [guid]::NewGuid().ToString('N')
 
 function Set-VercelEnv([string]$name, [string]$value) {
     [System.IO.File]::WriteAllText($tmp, $value, (New-Object System.Text.UTF8Encoding($false)))
-    $cmd = 'npx --yes vercel@latest env add ' + $name + ' --environment production --force --yes < "' + $tmp + '"'
     Write-Host "Configuration de la variable Vercel : $name"
-    & cmd.exe /c $cmd
-    if ($LASTEXITCODE -ne 0) {
+    $oldPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        Get-Content -LiteralPath $tmp -Raw | & npx --yes vercel@latest env add $name --environment production --force --yes 2>&1 | Out-Null
+        $code = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $oldPreference
+    }
+    if ($code -ne 0) {
         throw "Echec de la configuration de $name"
     }
 }
@@ -53,7 +60,11 @@ function Set-VercelEnv([string]$name, [string]$value) {
 try {
     foreach ($key in $keys) {
         if (-not $values.ContainsKey($key) -or [string]::IsNullOrWhiteSpace($values[$key])) {
-            throw "Variable absente ou vide dans $envPath : $key"
+            if ($key -eq 'SELLER_TOKEN_SECRET') {
+                throw "Variable absente ou vide dans $envPath : $key"
+            }
+            Write-Host "Variable vide dans $envPath : $key (ignoree ; mode dev SasPay)"
+            continue
         }
         Set-VercelEnv $key $values[$key]
     }

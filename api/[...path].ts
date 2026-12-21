@@ -1,5 +1,5 @@
 import * as admin from 'firebase-admin';
-import { createApp } from '../functions/src/app';
+import { createApp } from './_app';
 
 const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT;
 
