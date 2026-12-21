@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
 
 if (-not $env:DATABASE_URL) {
-    $env:DATABASE_URL = "postgres://postgres:postgres@localhost:5432/nekalivraison"
+    $env:DATABASE_URL = "postgres://postgres:postgres@localhost:5433/nekalivraison"
 }
 if (-not $env:CHALLENGE_SECRET) {
     $env:CHALLENGE_SECRET = "dev-secret-change-me"
@@ -17,7 +17,8 @@ if (-not $env:FACE_MATCH_THRESHOLD) {
     $env:FACE_MATCH_THRESHOLD = "0.45"
 }
 if (-not $env:BIND_ADDR) {
-    $env:BIND_ADDR = "0.0.0.0:8080"
+    # 8080 est deja occupe par AgentService.exe sur cette machine.
+    $env:BIND_ADDR = "127.0.0.1:8787"
 }
 if (-not $env:RUST_LOG) {
     $env:RUST_LOG = "info"

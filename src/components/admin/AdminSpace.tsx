@@ -7,7 +7,7 @@ import {
   PhoneCall,
   ShieldCheck
 } from 'lucide-react'
-import { useApp } from '../../context/AppContext'
+import { useApp } from '../../context/useApp'
 
 export const AdminSpace: React.FC = () => {
   const { transactions, arbitrateDispute, sellerProfile } = useApp()
@@ -342,3 +342,4 @@ export const AdminSpace: React.FC = () => {
     </div>
   )
 }
+

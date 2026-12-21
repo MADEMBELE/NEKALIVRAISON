@@ -19,7 +19,7 @@ import {
   ShieldCheck
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
-import { useApp } from '../../context/AppContext'
+import { useApp } from '../../context/useApp'
 import type { GeoProof } from '../../types'
 import { getRealCurrentPosition, verifyGeofence } from '../../utils/geo'
 
@@ -36,7 +36,8 @@ export const LivreurSpace: React.FC = () => {
     isOnline,
     offlineQueueCount,
     syncOfflineQueue,
-    lastSyncNotification
+    lastSyncNotification,
+    isReadOnlyInspection
   } = useApp()
 
   const [activeTabMode, setActiveTabMode] = useState<'CAS_A' | 'CAS_B'>('CAS_A')
@@ -50,6 +51,7 @@ export const LivreurSpace: React.FC = () => {
   const [customPhotoUrl, setCustomPhotoUrl] = useState<string | null>(null)
   const [proofNotes, setProofNotes] = useState('')
   const [isOfflineMode, setIsOfflineMode] = useState(false)
+  const [proofCapturedAt, setProofCapturedAt] = useState(() => '')
 
   // Géolocalisation Réelle HTML5
   const [realGpsLoading, setRealGpsLoading] = useState(false)
@@ -287,7 +289,7 @@ export const LivreurSpace: React.FC = () => {
               <h3 className="font-extrabold text-lg chronicle-title-gradient">Mission de Livraison Sécurisée</h3>
             </div>
             <p className="text-xs text-slate-300">
-              Client : <strong className="text-white">{currentTrx.buyerName}</strong> • <span className="font-mono text-slate-400">{currentTrx.buyerPhone}</span>
+              Client : <strong className="text-white">{currentTrx.buyerName}</strong>  <span className="font-mono text-slate-400">{currentTrx.buyerPhone}</span>
             </p>
           </div>
         </div>
@@ -352,10 +354,10 @@ export const LivreurSpace: React.FC = () => {
         {/* Parcours Opérationnel des Preuves (Mémoire §4) */}
         <div className="p-6 sm:p-7 space-y-6">
           <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 font-mono">
-            Chaîne des Événements & Preuves Horodatées (Mémoire §4)
+            Chaîne des vénements & Preuves Horodatées (Mémoire §4)
           </h4>
 
-          {/* Étape 1 : Enregistrement du départ */}
+          {/* tape 1 : Enregistrement du départ */}
           <div className="p-5 rounded-2xl border border-white/[0.08] bg-white/[0.02] flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
               <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
@@ -384,22 +386,24 @@ export const LivreurSpace: React.FC = () => {
                   onClick={() => {
                     setProofType('DEPART')
                     setProofLocation('Boutique Ami Chic, Colobane')
+                    setProofCapturedAt(new Date().toLocaleString('fr-FR'))
                   }}
-                  disabled={isDepositPending}
-                  className="chronicle-shimmer-btn w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white text-black font-extrabold text-xs shadow-md flex items-center justify-center gap-2 transition-all disabled:opacity-40"
+                  disabled={isDepositPending || isReadOnlyInspection}
+                  title={isReadOnlyInspection ? 'Mode vrification : action dsactive' : undefined}
+                  className="chronicle-shimmer-btn w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white text-black font-extrabold text-xs shadow-md flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Camera className="w-4 h-4 text-emerald-600" />
                   <span>Enregistrer le Départ (GPS + Photo)</span>
                 </button>
               ) : (
                 <span className="text-xs font-bold text-emerald-300 bg-emerald-500/15 px-3 py-1.5 rounded-xl border border-emerald-500/30">
-                  Départ Enregistré ✓
+                  Départ Enregistré 
                 </span>
               )}
             </div>
           </div>
 
-          {/* Étape 2 : Enregistrement de l'arrivée sur place */}
+          {/* tape 2 : Enregistrement de l'arrivée sur place */}
           <div className="p-5 rounded-2xl border border-white/[0.08] bg-white/[0.02] flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
               <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
@@ -440,22 +444,24 @@ export const LivreurSpace: React.FC = () => {
                   onClick={() => {
                     setProofType('ARRIVEE')
                     setProofLocation(currentTrx.buyerAddress)
+                    setProofCapturedAt(new Date().toLocaleString('fr-FR'))
                   }}
-                  disabled={!isDepartureDone}
-                  className="chronicle-shimmer-btn w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-black font-extrabold text-xs shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition-all disabled:opacity-40"
+                  disabled={!isDepartureDone || isReadOnlyInspection}
+                  title={isReadOnlyInspection ? 'Mode vrification : action dsactive' : undefined}
+                  className="chronicle-shimmer-btn w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 text-black font-extrabold text-xs shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <MapPin className="w-4 h-4" />
                   <span>Déclarer l'Arrivée sur Place (GPS)</span>
                 </button>
               ) : (
                 <span className="text-xs font-bold text-amber-300 bg-amber-500/15 px-3 py-1.5 rounded-xl border border-amber-500/30">
-                  Arrivée Confirmée ✓
+                  Arrivée Confirmée 
                 </span>
               )}
             </div>
           </div>
 
-          {/* Étape 3 : Validation de la remise par Code OTP ou Scan QR */}
+          {/* tape 3 : Validation de la remise par Code OTP ou Scan QR */}
           <div className="chronicle-card-emerald p-6 rounded-3xl space-y-4">
             <div className="flex items-start gap-3.5">
               <div className="w-8 h-8 rounded-full bg-emerald-400 text-black flex items-center justify-center text-xs font-black shrink-0">
@@ -476,7 +482,9 @@ export const LivreurSpace: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleTriggerQrScanner}
-                    className="chronicle-shimmer-btn flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/15 shadow-sm"
+                    disabled={isReadOnlyInspection}
+                    title={isReadOnlyInspection ? 'Mode vrification : action dsactive' : undefined}
+                    className="chronicle-shimmer-btn flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs border border-white/15 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <QrCode className="w-4 h-4 text-emerald-400" />
                     <span>Activer le Scanner QR (Caméra)</span>
@@ -498,7 +506,9 @@ export const LivreurSpace: React.FC = () => {
 
                   <button
                     type="submit"
-                    className="chronicle-shimmer-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 text-black font-black text-sm shadow-lg shadow-emerald-500/25 transition-all whitespace-nowrap"
+                    disabled={isReadOnlyInspection}
+                    title={isReadOnlyInspection ? 'Mode vrification : action dsactive' : undefined}
+                    className="chronicle-shimmer-btn w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 text-black font-black text-sm shadow-lg shadow-emerald-500/25 transition-all whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Valider la Remise & Débloquer {currentTrx.deliveryFee.toLocaleString()} F
                   </button>
@@ -509,7 +519,8 @@ export const LivreurSpace: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleQuickFillOtp}
-                    className="text-emerald-400 hover:text-emerald-300 underline font-semibold"
+                    disabled={isReadOnlyInspection}
+                    className="text-emerald-400 hover:text-emerald-300 underline font-semibold disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed"
                   >
                     [Simuler la communication du code par l'acheteur]
                   </button>
@@ -536,7 +547,7 @@ export const LivreurSpace: React.FC = () => {
           </div>
 
           {/* Bouton d'urgence Ghosting */}
-          {isArrivalDone && !isDelivered && !isDisputed && (
+          {isArrivalDone && !isDelivered && !isDisputed && !isReadOnlyInspection && (
             <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <span className="font-bold text-xs text-amber-300 flex items-center gap-1.5">
@@ -612,7 +623,7 @@ export const LivreurSpace: React.FC = () => {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/25 text-[11px] font-bold transition-all"
                   >
                     <Compass className={`w-3.5 h-3.5 ${realGpsLoading ? 'animate-spin' : ''}`} />
-                    <span>{realGpsLoading ? 'Acquisition satellite...' : '📡 Détecter mon GPS réel (HTML5)'}</span>
+                    <span>{realGpsLoading ? 'Acquisition satellite...' : ' Détecter mon GPS réel (HTML5)'}</span>
                   </button>
                   {gpsAccuracy && (
                     <span className="text-[10px] text-slate-400 font-mono">Précision : ±{gpsAccuracy}m</span>
@@ -663,7 +674,7 @@ export const LivreurSpace: React.FC = () => {
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-black/80 text-emerald-400 text-[10px] font-mono border border-emerald-500/30">
-                    {new Date().toLocaleTimeString('fr-FR')} • Horodatage certifié
+                    {proofCapturedAt || ''}  Horodatage certifi
                   </div>
                 </div>
               </div>
@@ -832,3 +843,10 @@ export const LivreurSpace: React.FC = () => {
     </div>
   )
 }
+
+
+
+
+
+
+

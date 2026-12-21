@@ -18,7 +18,7 @@ import {
   Sparkles,
   X
 } from 'lucide-react'
-import { useApp } from '../../context/AppContext'
+import { useApp } from '../../context/useApp'
 import { SubscriptionBanner } from './SubscriptionBanner'
 import { CreateTransactionModal } from './CreateTransactionModal'
 import type { TransactionStatus } from '../../types'
@@ -28,8 +28,8 @@ export const VendeurSpace: React.FC = () => {
     transactions, 
     sellerProfile, 
     withdrawSellerBalance, 
-    setCurrentRole, 
-    setActiveTransactionId 
+    confirmWithdrawalOtp,
+    startInspection
   } = useApp()
 
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
@@ -38,7 +38,12 @@ export const VendeurSpace: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('')
   const [withdrawModal, setWithdrawModal] = useState(false)
   const [withdrawAmount, setWithdrawAmount] = useState<number>(sellerProfile.walletBalance)
-  const [withdrawMethod, setWithdrawMethod] = useState<'Wave' | 'Orange Money'>('Wave')
+  const [withdrawMethod, setWithdrawMethod] = useState<'orange_ml' | 'moov_ml' | 'mobi_cash_ml'>('orange_ml')
+  const [withdrawPhone, setWithdrawPhone] = useState(sellerProfile.phone)
+  const [withdrawOtp, setWithdrawOtp] = useState('')
+  const [pendingWithdrawalId, setPendingWithdrawalId] = useState<string | null>(null)
+  const [withdrawBusy, setWithdrawBusy] = useState(false)
+  const [withdrawMsg, setWithdrawMsg] = useState<string | null>(null)
 
   const handleCopyLink = (text: string, id: string) => {
     navigator.clipboard.writeText(text)
@@ -46,15 +51,34 @@ export const VendeurSpace: React.FC = () => {
     setTimeout(() => setCopiedId(null), 2500)
   }
 
-  const handleExecuteWithdrawal = (e: React.FormEvent) => {
+  const handleExecuteWithdrawal = async (e: React.FormEvent) => {
     e.preventDefault()
     if (withdrawAmount <= 0) return
-    const success = withdrawSellerBalance(withdrawAmount)
-    if (success) {
-      alert(`Retrait de ${withdrawAmount.toLocaleString()} FCFA vers votre compte ${withdrawMethod} réussi !`)
-      setWithdrawModal(false)
+    setWithdrawBusy(true)
+    setWithdrawMsg(null)
+    const res = await withdrawSellerBalance(withdrawAmount, withdrawMethod, withdrawPhone)
+    setWithdrawBusy(false)
+    if (res.ok) {
+      setPendingWithdrawalId(res.withdrawalId || null)
+      if (res.devOtp) setWithdrawOtp(res.devOtp)
+      setWithdrawMsg(res.message + (res.devOtp ? ` OTP d?mo: ${res.devOtp}` : ''))
     } else {
-      alert('Solde insuffisant pour ce montant.')
+      setWithdrawMsg(res.message)
+    }
+  }
+
+  const handleConfirmWithdrawalOtp = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!pendingWithdrawalId) return
+    setWithdrawBusy(true)
+    const res = await confirmWithdrawalOtp(pendingWithdrawalId, withdrawOtp)
+    setWithdrawBusy(false)
+    setWithdrawMsg(res.message)
+    if (res.ok) {
+      alert(res.message)
+      setPendingWithdrawalId(null)
+      setWithdrawOtp('')
+      setWithdrawModal(false)
     }
   }
 
@@ -244,7 +268,7 @@ export const VendeurSpace: React.FC = () => {
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                {f === 'TOUS' ? 'Toutes' : f === 'EN_ATTENTE' ? 'À payer' : f === 'ACTIF' ? 'En cours' : f === 'LIVRE' ? 'Livrées' : 'Litiges'}
+                {f === 'TOUS' ? 'Toutes' : f === 'EN_ATTENTE' ? ' payer' : f === 'ACTIF' ? 'En cours' : f === 'LIVRE' ? 'Livrées' : 'Litiges'}
               </button>
             ))}
           </div>
@@ -355,7 +379,7 @@ export const VendeurSpace: React.FC = () => {
                         <div>
                           <span className="font-bold text-white">Preuve Départ Horodatée</span>
                           <p className="text-[11px] text-slate-400 mt-0.5">
-                            {new Date(trx.departureProof.timestamp).toLocaleTimeString('fr-FR')} • {trx.departureProof.addressText}
+                            {new Date(trx.departureProof.timestamp).toLocaleTimeString('fr-FR')}  {trx.departureProof.addressText}
                           </p>
                         </div>
                       </div>
@@ -369,7 +393,7 @@ export const VendeurSpace: React.FC = () => {
                         <div>
                           <span className="font-bold text-white">Preuve Arrivée sur Place</span>
                           <p className="text-[11px] text-slate-400 mt-0.5">
-                            {new Date(trx.arrivalProof.timestamp).toLocaleTimeString('fr-FR')} • {trx.arrivalProof.addressText}
+                            {new Date(trx.arrivalProof.timestamp).toLocaleTimeString('fr-FR')}  {trx.arrivalProof.addressText}
                           </p>
                         </div>
                       </div>
@@ -404,7 +428,7 @@ export const VendeurSpace: React.FC = () => {
                         title="Ouvrir le lien acheteur dans un nouvel onglet"
                       >
                         <ExternalLink className="w-3 h-3" />
-                        <span>Ouvrir ↗</span>
+                        <span>Ouvrir </span>
                       </a>
 
                       <a
@@ -439,7 +463,7 @@ export const VendeurSpace: React.FC = () => {
                           className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-semibold flex items-center gap-1"
                         >
                           <ExternalLink className="w-3 h-3" />
-                          <span>Ouvrir ↗</span>
+                          <span>Ouvrir </span>
                         </a>
 
                         <a
@@ -454,28 +478,24 @@ export const VendeurSpace: React.FC = () => {
                     )}
                   </div>
 
-                  {/* Boutons simulateur rapide */}
-                  <div className="flex items-center gap-2">
+                  {/* Vrification lecture seule (vendeur) */}
+                  <div className="flex items-center gap-2 flex-wrap">
                     <button
-                      onClick={() => {
-                        setActiveTransactionId(trx.id)
-                        setCurrentRole('ACHETEUR')
-                      }}
+                      onClick={() => startInspection('ACHETEUR', trx.id)}
                       className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/[0.04] hover:bg-white/[0.09] text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 transition-all"
+                      title="Voir le parcours/validation acheteur sans pouvoir interagir"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>Tester côté Acheteur</span>
+                      <span>Vrifier ct acheteur (lecture seule)</span>
                     </button>
 
                     <button
-                      onClick={() => {
-                        setActiveTransactionId(trx.id)
-                        setCurrentRole('LIVREUR')
-                      }}
+                      onClick={() => startInspection('LIVREUR', trx.id)}
                       className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/[0.04] hover:bg-white/[0.09] text-amber-400 border border-amber-500/30 flex items-center gap-1.5 transition-all"
+                      title="Voir le parcours livreur sans pouvoir interagir"
                     >
                       <Bike className="w-3.5 h-3.5" />
-                      <span>Tester côté Livreur</span>
+                      <span>Vrifier parcours livreur (lecture seule)</span>
                     </button>
                   </div>
                 </div>
@@ -497,86 +517,58 @@ export const VendeurSpace: React.FC = () => {
           <div className="relative w-full max-w-md bg-[#0c0f18] text-white rounded-3xl shadow-2xl border border-white/[0.1] p-6 sm:p-7 overflow-hidden">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
               <div>
-                <h3 className="font-extrabold text-base chronicle-title-gradient">Retrait Instantané des Gains</h3>
-                <p className="text-xs text-slate-400">Transfert direct vers votre portefeuille Mobile Money.</p>
+                <h3 className="font-extrabold text-base chronicle-title-gradient">Retrait Instantan? des Gains</h3>
+                <p className="text-xs text-slate-400">Mobile Money Mali (SasPay) ? OTP requis pour confirmer.</p>
               </div>
-              <button
-                onClick={() => setWithdrawModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white"
-              >
+              <button onClick={() => { setWithdrawModal(false); setPendingWithdrawalId(null); setWithdrawMsg(null); }} className="p-1 rounded-lg text-slate-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleExecuteWithdrawal} className="space-y-4 pt-4">
+            <form onSubmit={pendingWithdrawalId ? handleConfirmWithdrawalOtp : handleExecuteWithdrawal} className="space-y-4 pt-4">
               <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">
-                  Opérateur Mobile Money de réception
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setWithdrawMethod('Wave')}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
-                      withdrawMethod === 'Wave'
-                        ? 'border-blue-500 bg-blue-500/20 text-blue-300 ring-1 ring-blue-500/40'
-                        : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    🌊 Wave Sénégal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWithdrawMethod('Orange Money')}
-                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold transition-all ${
-                      withdrawMethod === 'Orange Money'
-                        ? 'border-orange-500 bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/40'
-                        : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    🍊 Orange Money
-                  </button>
+                <label className="block text-xs font-bold text-slate-300 mb-1.5">R?seau Mobile Money (Mali)</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    ['orange_ml','Orange Money'],
+                    ['moov_ml','Moov Money'],
+                    ['mobi_cash_ml','MobiCash'],
+                  ] as const).map(([val,label]) => (
+                    <button key={val} type="button" disabled={!!pendingWithdrawalId} onClick={() => setWithdrawMethod(val)}
+                      className={`py-2.5 px-2 rounded-xl border text-[11px] font-bold transition-all ${withdrawMethod===val ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40' : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'} ${pendingWithdrawalId ? 'opacity-60' : ''}`}>
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Numéro Mobile Money
-                </label>
-                <input
-                  type="text"
-                  defaultValue={sellerProfile.phone}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-mono font-bold text-white focus:outline-none focus:border-emerald-500"
-                />
+                <label className="block text-xs font-medium text-slate-300 mb-1">Num?ro Mobile Money (Mali)</label>
+                <input type="text" value={withdrawPhone} onChange={e => setWithdrawPhone(e.target.value)} disabled={!!pendingWithdrawalId}
+                  placeholder="76 12 34 56" className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs font-mono font-bold text-white focus:outline-none focus:border-emerald-500 disabled:opacity-60" />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Montant à retirer (Max: {sellerProfile.walletBalance.toLocaleString()} FCFA)
-                </label>
-                <input
-                  type="number"
-                  max={sellerProfile.walletBalance}
-                  min={1000}
-                  value={withdrawAmount}
-                  onChange={e => setWithdrawAmount(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm font-mono font-bold text-emerald-400 focus:outline-none focus:border-emerald-500"
-                />
+                <label className="block text-xs font-medium text-slate-300 mb-1">Montant ? retirer (Max: {sellerProfile.walletBalance.toLocaleString()} FCFA)</label>
+                <input type="number" max={sellerProfile.walletBalance} min={500} value={withdrawAmount} onChange={e => setWithdrawAmount(Number(e.target.value))} disabled={!!pendingWithdrawalId}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm font-mono font-bold text-emerald-400 focus:outline-none focus:border-emerald-500 disabled:opacity-60" />
               </div>
 
+              {pendingWithdrawalId && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">Code OTP (6 chiffres)</label>
+                  <input type="text" value={withdrawOtp} onChange={e => setWithdrawOtp(e.target.value)} maxLength={6}
+                    placeholder="123456" className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-emerald-500/40 text-sm font-mono font-bold text-emerald-300 focus:outline-none focus:border-emerald-500" />
+                  <p className="text-[10px] text-slate-500 mt-1">En mode d?mo, l'OTP est affich? apr?s la demande.</p>
+                </div>
+              )}
+
+              {withdrawMsg && <p className="text-xs text-amber-200 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">{withdrawMsg}</p>}
+
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-white/[0.08]">
-                <button
-                  type="button"
-                  onClick={() => setWithdrawModal(false)}
-                  className="px-4 py-2 rounded-xl border border-white/10 text-xs font-semibold text-slate-400 hover:text-white"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  className="chronicle-shimmer-btn px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 text-black text-xs font-black shadow-md shadow-emerald-500/25"
-                >
-                  Confirmer le Retrait Instantané
+                <button type="button" onClick={() => { setWithdrawModal(false); setPendingWithdrawalId(null); setWithdrawMsg(null); }} className="px-4 py-2 rounded-xl border border-white/10 text-xs font-semibold text-slate-400 hover:text-white">Annuler</button>
+                <button type="submit" disabled={withdrawBusy} className="chronicle-shimmer-btn px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 text-black text-xs font-black shadow-md shadow-emerald-500/25 disabled:opacity-60">
+                  {withdrawBusy ? 'Traitement...' : pendingWithdrawalId ? 'Confirmer OTP' : 'Demander le retrait (OTP)'}
                 </button>
               </div>
             </form>

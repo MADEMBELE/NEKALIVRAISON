@@ -19,7 +19,7 @@ export const CITY_COORDINATES: Record<string, { lat: number; lng: number }> = {
   'Colobane': { lat: 14.6987, lng: -17.4478 },
   'Medina': { lat: 14.6892, lng: -17.4523 },
   'Grand Dakar': { lat: 14.7031, lng: -17.4529 },
-  'Sacré-Cœur': { lat: 14.7172, lng: -17.4681 },
+  'Sacr?-C?ur': { lat: 14.7172, lng: -17.4681 },
   'Ouakam': { lat: 14.7231, lng: -17.4891 },
   'Guédiawaye': { lat: 14.7732, lng: -17.3912 },
   'Pikine': { lat: 14.7543, lng: -17.3965 },

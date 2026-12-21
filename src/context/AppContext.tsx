@@ -1,4 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
+import { AppContext } from './appContextStore'
+import { buildBuyerUrl, buildCourierUrl } from '../utils/links'
+import { apiFetch } from '../utils/api'
 import type { 
   EscrowTransaction, 
   SellerProfile, 
@@ -8,88 +11,6 @@ import type {
   CourierMode
 } from '../types'
 import { verifyGeofence } from '../utils/geo'
-
-export const getBaseUrl = (): string => {
-  if (typeof window !== 'undefined' && window.location && window.location.origin) {
-    return window.location.origin
-  }
-  return 'http://localhost:5173'
-}
-
-export const buildBuyerUrl = (code: string): string => `${getBaseUrl()}/?view=acheteur&code=${code}`
-export const buildCourierUrl = (code: string): string => `${getBaseUrl()}/?view=livreur&code=${code}`
-
-interface AppContextType {
-  transactions: EscrowTransaction[]
-  activeTransactionId: string | null
-  currentRole: 'VENDEUR' | 'ACHETEUR' | 'LIVREUR' | 'ADMIN'
-  sellerProfile: SellerProfile
-  couriers: CourierProfile[]
-  activeCourier: CourierProfile
-  
-  // Mode standalone / connexion vendeur
-  isStandaloneSeller: boolean
-  setIsStandaloneSeller: (val: boolean) => void
-  isSellerLoggedIn: boolean
-  sellerLogin: (phone: string, pin: string) => boolean
-  sellerLogout: () => void
-  registerSeller: (data: {
-    name: string
-    storeName: string
-    phone: string
-    subscriptionPlan: 'HEBDOMADAIRE' | 'MENSUEL' | 'AUCUN'
-  }) => void
-
-  // Actions de navigation et rôle
-  setCurrentRole: (role: 'VENDEUR' | 'ACHETEUR' | 'LIVREUR' | 'ADMIN') => void
-  setActiveTransactionId: (id: string | null) => void
-  
-  // Actions Vendeur
-  createTransaction: (data: {
-    itemTitle: string
-    itemDescription?: string
-    buyerPhone: string
-    buyerName?: string
-    buyerAddress: string
-    itemAmount: number
-    saleFee: number
-    deliveryFee: number
-    courierMode: CourierMode
-    courierName?: string
-    courierPhone: string
-    courierPayoutAccount: string
-  }) => EscrowTransaction
-  
-  updateSellerSubscription: (plan: 'HEBDOMADAIRE' | 'MENSUEL') => void
-  withdrawSellerBalance: (amount: number) => boolean
-  
-  // Actions Acheteur
-  depositEscrowFunds: (transactionId: string, paymentMethod: string) => void
-  resetTransactionToPendingDeposit: (transactionId: string) => void
-  openBuyerDispute: (transactionId: string, reason: DisputeInfo['reason'], description: string, photoProofUrl?: string) => void
-  cancelBeforeDeparture: (transactionId: string) => void
-  
-  // Actions Livreur
-  recordDeparture: (transactionId: string, proof: GeoProof) => void
-  recordArrival: (transactionId: string, proof: GeoProof) => void
-  validateDeliveryOtp: (transactionId: string, otpCode: string) => { success: boolean; message: string }
-  reportCustomerUnreachable: (transactionId: string, notes: string) => void
-  
-  // Actions Admin & Arbitrage
-  arbitrateDispute: (
-    transactionId: string, 
-    decision: 'APPLY_10_PERCENT_PENALTY' | 'FULL_REFUND_BUYER' | 'RELEASE_TO_SELLER',
-    notes: string
-  ) => void
-  
-  // Mode Hors-ligne & Synchro Réseau
-  isOnline: boolean
-  offlineQueueCount: number
-  syncOfflineQueue: () => void
-  lastSyncNotification: string | null
-
-  resetDemoData: () => void
-}
 
 const STORAGE_KEY = 'nekalivraison_state_v2'
 
@@ -110,7 +31,7 @@ const initialSeller: SellerProfile = {
 const initialCouriers: CourierProfile[] = [
   {
     id: 'cour_01',
-    name: 'Moussa Konaté (Express Dakar)',
+    name: 'Moussa Konat? (Express Dakar)',
     phone: '+221 70 888 12 34',
     payoutNumber: '+221 70 888 12 34 (Wave)',
     totalEarned: 96000,
@@ -119,7 +40,7 @@ const initialCouriers: CourierProfile[] = [
   },
   {
     id: 'cour_02',
-    name: 'Ibrahima Sarr (Indépendant)',
+    name: 'Ibrahima Sarr (Ind?pendant)',
     phone: '+221 76 543 90 12',
     payoutNumber: '+221 76 543 90 12 (Orange Money)',
     totalEarned: 48500,
@@ -139,7 +60,7 @@ const getInitialTransactions = (): EscrowTransaction[] => [
     sellerPhone: '+221 77 654 32 10',
     buyerPhone: '+221 77 987 65 43',
     buyerName: 'Moussa Diop',
-    buyerAddress: 'Sacré-Cœur 3, Villa 105, Dakar',
+    buyerAddress: 'Sacr?-C?ur 3, Villa 105, Dakar',
     courierMode: 'CAS_A_LIEN_DIRECT',
     courierName: 'Ibrahima Sarr',
     courierPhone: '+221 76 543 90 12',
@@ -351,8 +272,6 @@ const getInitialTransactions = (): EscrowTransaction[] => [
   }
 ]
 
-const AppContext = createContext<AppContextType | undefined>(undefined)
-
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [transactions, setTransactions] = useState<EscrowTransaction[]>(() => {
     const saved = localStorage.getItem(STORAGE_KEY)
@@ -376,6 +295,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [activeTransactionId, setActiveTransactionIdState] = useState<string | null>('trx_00')
   const [currentRole, setCurrentRoleState] = useState<'VENDEUR' | 'ACHETEUR' | 'LIVREUR' | 'ADMIN'>('VENDEUR')
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState<boolean>(false)
+  const [inspectionMode, setInspectionMode] = useState<{ active: boolean; role: 'ACHETEUR' | 'LIVREUR' | null; returnRole: 'VENDEUR' | 'ACHETEUR' | 'LIVREUR' | 'ADMIN' }>({ active: false, role: null, returnRole: 'VENDEUR' })
+  const [isPublicRoleLink, setIsPublicRoleLink] = useState<boolean>(false)
   
   const [isStandaloneSeller, setIsStandaloneSellerState] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -385,7 +307,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return false
   })
 
-  const [isSellerLoggedIn, setIsSellerLoggedIn] = useState<boolean>(true)
+  const [isSellerLoggedIn, setIsSellerLoggedIn] = useState<boolean>(() => !!localStorage.getItem('neka_seller_token'))
+  const [sellerToken, setSellerToken] = useState<string | null>(() => localStorage.getItem('neka_seller_token'))
+  const [sellerAuthError, setSellerAuthError] = useState<string | null>(null)
   
   // Gestion Hors-Ligne & File d'attente de Synchronisation Réseau
   const [isOnline, setIsOnline] = useState<boolean>(() => {
@@ -433,6 +357,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [offlineQueue])
 
+  const unlockAdmin = (pin: string): boolean => {
+    if (pin.trim() === '9999') {
+      setIsAdminUnlocked(true)
+      return true
+    }
+    return false
+  }
+
+  const lockAdmin = () => {
+    setIsAdminUnlocked(false)
+    if (currentRole === 'ADMIN') {
+      setCurrentRoleState('VENDEUR')
+      window.history.pushState(null, '', `${window.location.pathname}?view=vendeur`)
+    }
+  }
+
+  const startInspection = (role: 'ACHETEUR' | 'LIVREUR', transactionId?: string) => {
+    if (transactionId) setActiveTransactionIdState(transactionId)
+    setInspectionMode({ active: true, role, returnRole: currentRole })
+    setCurrentRoleState(role)
+    const active = transactions.find(t => t.id === (transactionId || activeTransactionId))
+    const code = active?.code || transactions[0]?.code || 'NEKA-7821'
+    window.history.pushState(null, '', `${window.location.pathname}?view=${role.toLowerCase()}&code=${code}&inspect=1`)
+  }
+
+  const stopInspection = () => {
+    const back = inspectionMode.returnRole || 'VENDEUR'
+    setInspectionMode({ active: false, role: null, returnRole: 'VENDEUR' })
+    const targetRole = back === 'ADMIN' && !isAdminUnlocked ? 'VENDEUR' : back
+    setCurrentRoleState(targetRole)
+    const active = transactions.find(t => t.id === activeTransactionId)
+    const code = active?.code || transactions[0]?.code || 'NEKA-7821'
+    window.history.pushState(null, '', `${window.location.pathname}?view=${targetRole.toLowerCase()}&code=${code}`)
+  }
+
   const syncOfflineQueue = () => {
     if (offlineQueue.length === 0) return
     setLastSyncNotification(`Synchronisation manuelle : ${offlineQueue.length} preuve(s) validée(s) et scellée(s) sur le serveur.`)
@@ -455,43 +414,120 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }
 
-  const sellerLogin = (_phone: string, pin: string): boolean => {
-    if (pin.trim() === '1234' || pin.trim().length >= 4) {
-      setIsSellerLoggedIn(true)
-      return true
+  const refreshWallet = async (tokenOverride?: string | null, sellerIdOverride?: string | null) => {
+    const token = tokenOverride ?? sellerToken
+    if (!token) return
+    try {
+      const w = await apiFetch<{ available_xof: number; held_xof: number; seller_id: string }>('/v1/sellers/wallet', { token })
+      setSellerProfile(p => ({ ...p, id: sellerIdOverride ?? w.seller_id ?? p.id, walletBalance: Number(w.available_xof || 0) }))
+    } catch (e) {
+      // keep local value on transient failure
+      console.warn('refreshWallet failed', e)
     }
-    return false
+  }
+
+  const mapWithdrawMethod = (method: string) => {
+    const m = method.toLowerCase()
+    if (m.includes('orange')) return 'orange_ml'
+    if (m.includes('moov')) return 'moov_ml'
+    return 'mobi_cash_ml' // Wave/other fallback mapped for Mali demo
+  }
+
+  const withdrawSellerBalance = async (amount: number, method: string, msisdn: string): Promise<{ ok: boolean; message: string; devOtp?: string; withdrawalId?: string }> => {
+    if (!sellerToken) return { ok: false, message: 'Session vendeur expir?e. Reconnectez-vous.' }
+    try {
+      const res = await apiFetch<any>('/v1/sellers/withdrawals', {
+        method: 'POST',
+        token: sellerToken,
+        body: JSON.stringify({ amount_xof: Math.round(amount), method: mapWithdrawMethod(method), msisdn }),
+      })
+      await refreshWallet()
+      return { ok: true, message: 'OTP envoy? (mode d?mo affich? si activ?).', devOtp: res.dev_otp, withdrawalId: res.withdrawal_id }
+    } catch (e: any) {
+      return { ok: false, message: e?.message || 'Retrait impossible' }
+    }
+  }
+
+  const confirmWithdrawalOtp = async (withdrawalId: string, otp: string): Promise<{ ok: boolean; message: string }> => {
+    if (!sellerToken) return { ok: false, message: 'Session vendeur expir?e. Reconnectez-vous.' }
+    try {
+      const res = await apiFetch<any>(`/v1/sellers/withdrawals/${encodeURIComponent(withdrawalId)}/confirm`, {
+        method: 'POST',
+        token: sellerToken,
+        body: JSON.stringify({ otp }),
+      })
+      await refreshWallet()
+      return { ok: true, message: `Retrait ${res.status || 'trait?'}${res.saspay_reference ? ' (r?f ' + res.saspay_reference + ')' : ''}.` }
+    } catch (e: any) {
+      return { ok: false, message: e?.message || 'Confirmation impossible' }
+    }
+  }
+  const sellerLogin = async (phone: string, pin: string): Promise<boolean> => {
+    setSellerAuthError(null)
+    try {
+      const res = await apiFetch<{ token: string; seller_id: string; expires_at: number }>('/v1/sellers/login', {
+        method: 'POST',
+        body: JSON.stringify({ phone, pin }),
+      })
+      localStorage.setItem('neka_seller_token', res.token)
+      localStorage.setItem('neka_seller_id', res.seller_id)
+      setSellerToken(res.token)
+      setIsSellerLoggedIn(true)
+      setSellerProfile(p => ({ ...p, id: res.seller_id, phone }))
+      await refreshWallet(res.token, res.seller_id)
+      return true
+    } catch (e: any) {
+      setSellerAuthError(e?.message || 'Connexion impossible')
+      return false
+    }
   }
 
   const sellerLogout = () => {
+    localStorage.removeItem('neka_seller_token')
+    localStorage.removeItem('neka_seller_id')
+    setSellerToken(null)
     setIsSellerLoggedIn(false)
   }
 
-  const registerSeller = (data: {
+  const registerSeller = async (data: {
     name: string
     storeName: string
     phone: string
+    pin: string
     subscriptionPlan: 'HEBDOMADAIRE' | 'MENSUEL' | 'AUCUN'
-  }) => {
-    const durationDays = data.subscriptionPlan === 'HEBDOMADAIRE' ? 7 : 30
-    const expires = new Date()
-    expires.setDate(expires.getDate() + durationDays)
-
-    setSellerProfile({
-      id: `sell_${Date.now()}`,
-      name: data.name,
-      storeName: data.storeName,
-      phone: data.phone,
-      subscriptionPlan: data.subscriptionPlan === 'AUCUN' ? 'HEBDOMADAIRE' : data.subscriptionPlan,
-      subscriptionStatus: 'ACTIF',
-      subscriptionExpiresAt: expires.toISOString(),
-      trialTransactionsRemaining: 3,
-      walletBalance: 0,
-      totalProtectedVolume: 0,
-      totalDeliveriesCompleted: 0
-    })
-
-    setIsSellerLoggedIn(true)
+  }): Promise<boolean> => {
+    setSellerAuthError(null)
+    try {
+      const res = await apiFetch<{ token: string; seller_id: string; expires_at: number }>('/v1/sellers/register', {
+        method: 'POST',
+        body: JSON.stringify({ full_name: data.name, phone: data.phone, pin: data.pin }),
+      })
+      const durationDays = data.subscriptionPlan === 'HEBDOMADAIRE' ? 7 : 30
+      const expires = new Date()
+      expires.setDate(expires.getDate() + durationDays)
+      localStorage.setItem('neka_seller_token', res.token)
+      localStorage.setItem('neka_seller_id', res.seller_id)
+      setSellerToken(res.token)
+      setIsSellerLoggedIn(true)
+      setSellerProfile({
+        id: res.seller_id,
+        name: data.name,
+        storeName: data.storeName,
+        phone: data.phone,
+        subscriptionPlan: data.subscriptionPlan === 'AUCUN' ? 'HEBDOMADAIRE' : data.subscriptionPlan,
+        subscriptionStatus: 'ACTIF',
+        subscriptionExpiresAt: expires.toISOString(),
+        trialTransactionsRemaining: 3,
+        walletBalance: 0,
+        totalProtectedVolume: 0,
+        totalDeliveriesCompleted: 0
+      })
+      await refreshWallet(res.token, res.seller_id)
+      return true
+    } catch (e: any) {
+      setSellerAuthError(e?.message || 'Inscription impossible')
+      return false
+    }
   }
 
   // Synchronisation avec l'URL (ex: ?view=acheteur&code=NEKA-7821)
@@ -506,6 +542,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const viewParam = params.get('view') || params.get('role')
       const codeParam = params.get('code')
+      const inspectParam = params.get('inspect')
+
+      const isPublic = !!(viewParam || codeParam) && !portalParam && inspectParam !== '1'
+      setIsPublicRoleLink(isPublic)
+      if (isPublic) {
+        setIsStandaloneSellerState(false)
+        setInspectionMode({ active: false, role: null, returnRole: 'VENDEUR' })
+      }
 
       if (codeParam) {
         const found = transactions.find(t => t.code.toUpperCase() === codeParam.toUpperCase() || t.id === codeParam)
@@ -516,24 +560,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (viewParam) {
         const v = viewParam.toUpperCase()
-        if (v === 'ACHETEUR' || v === 'PAY') setCurrentRoleState('ACHETEUR')
-        else if (v === 'LIVREUR' || v === 'COURSE') setCurrentRoleState('LIVREUR')
-        else if (v === 'ADMIN') setCurrentRoleState('ADMIN')
-        else if (v === 'VENDEUR') setCurrentRoleState('VENDEUR')
+        if (v === 'ACHETEUR' || v === 'PAY') {
+          setCurrentRoleState('ACHETEUR')
+          if (!isPublic && inspectParam === '1') setInspectionMode({ active: true, role: 'ACHETEUR', returnRole: 'VENDEUR' })
+        }
+        else if (v === 'LIVREUR' || v === 'COURSE') {
+          setCurrentRoleState('LIVREUR')
+          if (!isPublic && inspectParam === '1') setInspectionMode({ active: true, role: 'LIVREUR', returnRole: 'VENDEUR' })
+        }
+        else if (v === 'ADMIN') {
+          setCurrentRoleState((!isPublic && isAdminUnlocked) ? 'ADMIN' : 'VENDEUR')
+        }
+        else if (v === 'VENDEUR') {
+          setCurrentRoleState('VENDEUR')
+          if (!isPublic) setInspectionMode({ active: false, role: null, returnRole: 'VENDEUR' })
+        }
       }
     }
 
     handleUrlChange()
     window.addEventListener('popstate', handleUrlChange)
     return () => window.removeEventListener('popstate', handleUrlChange)
-  }, [transactions])
+  }, [transactions, isAdminUnlocked])
 
   const setCurrentRole = (role: 'VENDEUR' | 'ACHETEUR' | 'LIVREUR' | 'ADMIN') => {
+    if (isPublicRoleLink) return
+    if (role === 'ADMIN' && !isAdminUnlocked) {
+      setCurrentRoleState('VENDEUR')
+      const active = transactions.find(t => t.id === activeTransactionId)
+      const code = active?.code || transactions[0]?.code || 'NEKA-7821'
+      window.history.pushState(null, '', `${window.location.pathname}?view=vendeur&code=${code}`)
+      return
+    }
+    setInspectionMode({ active: false, role: null, returnRole: 'VENDEUR' })
     setCurrentRoleState(role)
     const active = transactions.find(t => t.id === activeTransactionId)
-    const code = active?.code || 'NEKA-7821'
-    const newUrl = `${window.location.pathname}?view=${role.toLowerCase()}&code=${code}`
-    window.history.pushState(null, '', newUrl)
+    const code = active?.code || transactions[0]?.code || 'NEKA-7821'
+    window.history.pushState(null, '', `${window.location.pathname}?view=${role.toLowerCase()}&code=${code}`)
   }
 
   const setActiveTransactionId = (id: string | null) => {
@@ -553,13 +616,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try {
         const parsed = JSON.parse(saved)
         if (parsed.sellerProfile) return parsed.sellerProfile
-      } catch (e) {}
+      } catch {
+        // Ignore corrupted localStorage state and fall back to defaults.
+      }
     }
     return initialSeller
   })
 
   const [couriers] = useState<CourierProfile[]>(initialCouriers)
   const activeCourier = couriers[0]
+
+  useEffect(() => {
+    if (sellerToken) { void refreshWallet(sellerToken) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sellerToken])
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
@@ -640,14 +710,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }))
   }
 
-  const withdrawSellerBalance = (amount: number): boolean => {
-    if (amount <= 0 || amount > sellerProfile.walletBalance) return false
-    setSellerProfile(p => ({
-      ...p,
-      walletBalance: p.walletBalance - amount
-    }))
-    return true
-  }
 
   const depositEscrowFunds = (transactionId: string, _paymentMethod: string) => {
     setTransactions(prev => prev.map(t => {
@@ -886,10 +948,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }
 
   const resetDemoData = () => {
+    if (isPublicRoleLink) return
     const fresh = getInitialTransactions()
     setTransactions(fresh)
     setSellerProfile(initialSeller)
     setActiveTransactionIdState('trx_03')
+    setIsAdminUnlocked(false)
+    setInspectionMode({ active: false, role: null, returnRole: 'VENDEUR' })
+    setCurrentRoleState('VENDEUR')
     localStorage.removeItem(STORAGE_KEY)
     localStorage.removeItem('nekalivraison_state_v1')
   }
@@ -900,6 +966,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         transactions,
         activeTransactionId,
         currentRole,
+        isAdminUnlocked,
+        unlockAdmin,
+        lockAdmin,
+        isReadOnlyInspection: inspectionMode.active,
+        isPublicRoleLink,
+        startInspection,
+        stopInspection,
         sellerProfile,
         couriers,
         activeCourier,
@@ -907,6 +980,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsStandaloneSeller,
         isSellerLoggedIn,
         sellerLogin,
+        sellerAuthError,
         sellerLogout,
         registerSeller,
         setCurrentRole,
@@ -914,6 +988,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         createTransaction,
         updateSellerSubscription,
         withdrawSellerBalance,
+        confirmWithdrawalOtp,
+        refreshWallet,
         depositEscrowFunds,
         resetTransactionToPendingDeposit,
         openBuyerDispute,
@@ -935,8 +1011,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   )
 }
 
-export const useApp = () => {
-  const context = useContext(AppContext)
-  if (!context) throw new Error('useApp must be used within an AppProvider')
-  return context
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { AppProvider, useApp } from './context/AppContext'
+import { AppProvider } from './context/AppContext'
+import { useApp } from './context/useApp'
 import { Header } from './components/common/Header'
 import { VendeurSpace } from './components/vendeur/VendeurSpace'
 import { SellerLoginScreen } from './components/vendeur/SellerLoginScreen'
@@ -12,7 +13,7 @@ import { MobileNavDock } from './components/common/MobileNavDock'
 import { ShieldCheck, Sparkles } from 'lucide-react'
 
 const MainContent: React.FC = () => {
-  const { currentRole, isStandaloneSeller, isSellerLoggedIn, setIsStandaloneSeller } = useApp()
+  const { currentRole, isStandaloneSeller, isSellerLoggedIn, setIsStandaloneSeller, isReadOnlyInspection, stopInspection, isAdminUnlocked, isPublicRoleLink } = useApp()
   const [isDocModalOpen, setIsDocModalOpen] = useState(false)
   const [authMode, setAuthMode] = useState<'LOGIN' | 'REGISTER'>(() => {
     if (typeof window !== 'undefined') {
@@ -62,7 +63,23 @@ const MainContent: React.FC = () => {
 
       {/* Contenu principal */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 py-4 sm:py-8 pb-24 md:pb-8 relative z-10">
-        {isStandaloneSeller ? (
+        {isReadOnlyInspection && (
+          <div className="mb-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold text-amber-200">Mode vrification (lecture seule)</p>
+              <p className="text-xs text-amber-100/80 mt-0.5">
+                Vous consultez la vue {currentRole === 'ACHETEUR' ? 'acheteur' : 'livreur'} pour suivi. Aucune action n'est possible sur cette page.
+              </p>
+            </div>
+            <button
+              onClick={stopInspection}
+              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-black transition-colors whitespace-nowrap"
+            >
+              Retour  l'espace vendeur
+            </button>
+          </div>
+        )}
+        {isStandaloneSeller && !isReadOnlyInspection ? (
           !isSellerLoggedIn ? (
             authMode === 'LOGIN' ? (
               <SellerLoginScreen 
@@ -83,13 +100,12 @@ const MainContent: React.FC = () => {
             {currentRole === 'VENDEUR' && <VendeurSpace />}
             {currentRole === 'ACHETEUR' && <AcheteurSpace />}
             {currentRole === 'LIVREUR' && <LivreurSpace />}
-            {currentRole === 'ADMIN' && <AdminSpace />}
+            {currentRole === 'ADMIN' && isAdminUnlocked && <AdminSpace />}{currentRole === 'ADMIN' && !isAdminUnlocked && <VendeurSpace />}
           </>
         )}
       </main>
 
-      {/* Barre de navigation tactile mobile (Dock en bas) */}
-      <MobileNavDock />
+      {!isPublicRoleLink && <MobileNavDock />}
 
       {/* Modal Mémoire de recherche & Conception SaaS */}
       <ResearchPaperModal
@@ -105,7 +121,7 @@ const MainContent: React.FC = () => {
               NL
             </div>
             <span className="font-extrabold text-white tracking-wide">NEKA<span className="text-emerald-400">LIVRAISON</span></span>
-            <span className="text-slate-600">•</span>
+            <span className="text-slate-600"></span>
             <span className="text-slate-400">Tiers de Confiance Numérique & Séquestre Logistique</span>
           </div>
 
@@ -114,7 +130,7 @@ const MainContent: React.FC = () => {
               <ShieldCheck className="w-3.5 h-3.5" />
               <span>Conformité Réglementaire UEMOA Mobile Money</span>
             </span>
-            <span className="text-slate-600">•</span>
+            <span className="text-slate-600"></span>
             <span className="flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-amber-400" />
               <span>Architecture à Preuve Horodatée</span>
@@ -133,3 +149,8 @@ export default function App() {
     </AppProvider>
   )
 }
+
+
+
+
+

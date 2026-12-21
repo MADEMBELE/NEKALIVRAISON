@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { ShieldCheck, Lock, Smartphone, ArrowRight, Store, KeyRound, Sparkles } from 'lucide-react'
-import { useApp } from '../../context/AppContext'
+import { useApp } from '../../context/useApp'
 
 interface SellerLoginScreenProps {
   onSwitchToRegister?: () => void
@@ -11,31 +11,28 @@ export const SellerLoginScreen: React.FC<SellerLoginScreenProps> = ({
   onSwitchToRegister, 
   onSwitchToSimulator 
 }) => {
-  const { sellerLogin, sellerProfile } = useApp()
+  const { sellerLogin, sellerProfile, sellerAuthError } = useApp()
 
-  const [phone, setPhone] = useState('+221 77 654 32 10')
+  const [phone, setPhone] = useState('+223 76 12 34 56')
   const [pin, setPin] = useState('1234')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     setLoading(true)
-
-    setTimeout(() => {
-      const ok = sellerLogin(phone, pin)
-      setLoading(false)
-      if (!ok) {
-        setError('Identifiants incorrects. Veuillez réessayer.')
-      }
-    }, 600)
+    const ok = await sellerLogin(phone, pin)
+    setLoading(false)
+    if (!ok) {
+      setError(sellerAuthError || 'Identifiants incorrects. Veuillez r?essayer.')
+    }
   }
 
-  const handleQuickDemoLogin = () => {
-    setPhone('+221 77 654 32 10')
+  const handleQuickDemoLogin = async () => {
+    setPhone('+223 76 12 34 56')
     setPin('1234')
-    sellerLogin('+221 77 654 32 10', '1234')
+    await sellerLogin('+223 76 12 34 56', '1234')
   }
 
   return (
@@ -82,7 +79,7 @@ export const SellerLoginScreen: React.FC<SellerLoginScreenProps> = ({
               <input
                 type="tel"
                 required
-                placeholder="+221 77 000 00 00"
+                placeholder="+223 76 12 34 56"
                 value={phone}
                 onChange={e => setPhone(e.target.value)}
                 className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white/[0.04] border border-white/10 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"
@@ -103,7 +100,7 @@ export const SellerLoginScreen: React.FC<SellerLoginScreenProps> = ({
                 type="password"
                 required
                 maxLength={8}
-                placeholder="••••"
+                placeholder=""
                 value={pin}
                 onChange={e => setPin(e.target.value)}
                 className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white/[0.04] border border-white/10 text-sm font-mono font-bold tracking-widest text-emerald-400 focus:outline-none focus:border-emerald-500"
@@ -160,7 +157,7 @@ export const SellerLoginScreen: React.FC<SellerLoginScreenProps> = ({
                 onClick={onSwitchToSimulator}
                 className="text-xs text-slate-500 hover:text-slate-300 underline font-medium"
               >
-                ← Revenir au mode simulateur multi-rôles
+                 Revenir au mode simulateur multi-rôles
               </button>
             )}
           </div>
@@ -168,9 +165,10 @@ export const SellerLoginScreen: React.FC<SellerLoginScreenProps> = ({
 
         <div className="bg-white/[0.02] p-4 border-t border-white/[0.06] text-[11px] text-slate-400 text-center space-y-1">
           <p className="font-semibold text-slate-300">Abonnement forfaitaire sans commission sur vos ventes.</p>
-          <p>1 500 F / semaine ou 4 000 F / mois • Conformité UEMOA Mobile Money</p>
+          <p>1 500 F / semaine ou 4 000 F / mois  Conformité UEMOA Mobile Money</p>
         </div>
       </div>
     </div>
   )
 }
+

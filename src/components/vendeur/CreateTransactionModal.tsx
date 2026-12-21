@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { X, ShieldAlert, Sparkles, Send } from 'lucide-react'
-import { useApp } from '../../context/AppContext'
+import { useApp } from '../../context/useApp'
 import type { CourierMode } from '../../types'
 
 interface CreateTransactionModalProps {
@@ -349,3 +349,4 @@ export const CreateTransactionModal: React.FC<CreateTransactionModalProps> = ({ 
     </div>
   )
 }
+

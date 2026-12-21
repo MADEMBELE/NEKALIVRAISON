@@ -12,7 +12,7 @@ import {
   Sparkles
 } from 'lucide-react'
 import confetti from 'canvas-confetti'
-import { useApp } from '../../context/AppContext'
+import { useApp } from '../../context/useApp'
 
 interface SellerRegisterScreenProps {
   onSwitchToLogin: () => void
@@ -33,7 +33,7 @@ export const SellerRegisterScreen: React.FC<SellerRegisterScreenProps> = ({
   const [pin, setPin] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const handleRegister = (e: React.FormEvent) => {
+  const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name || !storeName || !phone || !pin) {
       alert('Veuillez remplir tous les champs obligatoires.')
@@ -46,22 +46,23 @@ export const SellerRegisterScreen: React.FC<SellerRegisterScreenProps> = ({
     }
 
     setLoading(true)
-
-    setTimeout(() => {
-      registerSeller({
-        name,
-        storeName,
-        phone,
-        subscriptionPlan: plan
-      })
-      setLoading(false)
-
-      confetti({
-        particleCount: 130,
-        spread: 80,
-        origin: { y: 0.5 }
-      })
-    }, 800)
+    const ok = await registerSeller({
+      name,
+      storeName,
+      phone,
+      pin,
+      subscriptionPlan: plan
+    })
+    setLoading(false)
+    if (!ok) {
+      alert("Inscription impossible. V?rifiez le num?ro (Mali, ex: 76123456) et le PIN, puis r?essayez.")
+      return
+    }
+    confetti({
+      particleCount: 130,
+      spread: 80,
+      origin: { y: 0.5 }
+    })
   }
 
   return (
@@ -145,7 +146,7 @@ export const SellerRegisterScreen: React.FC<SellerRegisterScreenProps> = ({
                 <input
                   type="tel"
                   required
-                  placeholder="Ex: +221 77 123 45 67"
+                  placeholder="Ex: +223 76 12 34 56"
                   value={phone}
                   onChange={e => setPhone(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500"
@@ -162,7 +163,7 @@ export const SellerRegisterScreen: React.FC<SellerRegisterScreenProps> = ({
                 <MapPin className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
                 <input
                   type="text"
-                  placeholder="Ex: Dakar, Abidjan, Bamako..."
+                  placeholder="Ex: Bamako, Sikasso, Kayes..."
                   value={city}
                   onChange={e => setCity(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/[0.04] border border-white/10 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500"
@@ -248,7 +249,7 @@ export const SellerRegisterScreen: React.FC<SellerRegisterScreenProps> = ({
                   />
                 </div>
                 <div className="text-lg font-black font-mono text-emerald-400 mt-1">4 000 FCFA <span className="text-[11px] font-normal text-slate-400">/ mois</span></div>
-                <p className="text-[11px] text-slate-400 mt-1">Équivalent à 1 000 F/semaine.</p>
+                <p className="text-[11px] text-slate-400 mt-1">quivalent à 1 000 F/semaine.</p>
               </div>
             </div>
           </div>
@@ -289,7 +290,7 @@ export const SellerRegisterScreen: React.FC<SellerRegisterScreenProps> = ({
                 onClick={onSwitchToSimulator}
                 className="text-xs text-slate-500 hover:text-slate-300 underline block mx-auto"
               >
-                ← Revenir au mode simulateur multi-rôles
+                 Revenir au mode simulateur multi-rôles
               </button>
             )}
           </div>
@@ -298,3 +299,4 @@ export const SellerRegisterScreen: React.FC<SellerRegisterScreenProps> = ({
     </div>
   )
 }
+

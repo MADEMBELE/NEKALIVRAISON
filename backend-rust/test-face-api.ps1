@@ -1,7 +1,7 @@
 # Test end-to-end des endpoints face-only du backend NEKALIVRAISON.
 # Usage : .\test-face-api.ps1 [-BaseUrl http://127.0.0.1:8080] [-CourierId <uuid>]
 param(
-    [string]$BaseUrl = "http://127.0.0.1:8080",
+    [string]$BaseUrl = "http://127.0.0.1:8787",
     [string]$CourierId = "11111111-1111-4111-8111-111111111111"
 )
 

@@ -55,12 +55,16 @@ autres variables, puis execute `cargo run`. Pour un lancement manuel :
 
 ```powershell
 $env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"
-$env:DATABASE_URL = "postgres://postgres:postgres@localhost:5432/nekalivraison"
+$env:DATABASE_URL = "postgres://postgres:postgres@localhost:5433/nekalivraison"
 $env:CHALLENGE_SECRET = "change-me"
 cargo run
 ```
 
-Le serveur ecoute sur `0.0.0.0:8080` par defaut (`BIND_ADDR` pour changer).
+> Le port hote **5433** est utilise car un PostgreSQL natif Windows occupe deja
+> `5432`. Le conteneur Docker reste expose sur `5433`.
+
+Le serveur ecoute sur `127.0.0.1:8787` via `run-native.ps1` (`BIND_ADDR`
+pour changer ; `8080` est deja occupe par `AgentService.exe` sur cette machine).
 
 ## Variables d'environnement
 

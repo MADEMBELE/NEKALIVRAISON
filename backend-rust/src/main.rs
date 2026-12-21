@@ -4,6 +4,7 @@ mod db;
 mod domain;
 mod error;
 mod routes;
+mod saspay;
 mod services;
 mod state;
 
@@ -38,10 +39,19 @@ async fn main() -> anyhow::Result<()> {
         config.face_match_threshold,
     ));
 
+    let saspay = Arc::new(saspay::SaspayClient::new(&config));
+
+    if !config.payout_ready() {
+        tracing::warn!(
+            "SasPay non configure : renseignez SASPAY_PAYOUT_KEY et SASPAY_WEBHOOK_SECRET (ou SASPAY_DEV_MODE=true)"
+        );
+    }
+
     let state = AppState {
         db,
         config: Arc::clone(&config),
         face,
+        saspay,
     };
 
     let cors = CorsLayer::new()

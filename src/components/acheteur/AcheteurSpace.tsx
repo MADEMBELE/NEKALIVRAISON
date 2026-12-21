@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import confetti from 'canvas-confetti'
-import { useApp } from '../../context/AppContext'
+import { useApp } from '../../context/useApp'
 import type { DisputeInfo } from '../../types'
 
 export const AcheteurSpace: React.FC = () => {
@@ -32,7 +32,8 @@ export const AcheteurSpace: React.FC = () => {
     depositEscrowFunds, 
     resetTransactionToPendingDeposit, 
     cancelBeforeDeparture, 
-    openBuyerDispute 
+    openBuyerDispute,
+    isReadOnlyInspection
   } = useApp()
 
   const [isOtpRevealed, setIsOtpRevealed] = useState(false)
@@ -41,7 +42,7 @@ export const AcheteurSpace: React.FC = () => {
   const [buyerPhoneNumber, setBuyerPhoneNumber] = useState('+221 78 456 78 90')
   const [isDepositing, setIsDepositing] = useState(false)
   const [webhookSimulationStep, setWebhookSimulationStep] = useState<'IDLE' | 'SENDING_PUSH' | 'WEBHOOK_RECEIVED'>('IDLE')
-  const [webhookReference, setWebhookReference] = useState(`TX-${Math.floor(10000000 + Math.random() * 90000000)}`)
+  const [webhookReference, setWebhookReference] = useState('TX-00000000')
 
   // Attestation de séquestre
   const [isCertificateModalOpen, setIsCertificateModalOpen] = useState(false)
@@ -66,7 +67,7 @@ export const AcheteurSpace: React.FC = () => {
   const handleExecuteDeposit = () => {
     setIsDepositing(true)
     setWebhookSimulationStep('SENDING_PUSH')
-    const ref = `${selectedPaymentProvider.toUpperCase().replace(/\s+/g, '_')}_${Math.floor(10000000 + Math.random() * 90000000)}`
+    const ref = `${selectedPaymentProvider.toUpperCase().replace(/\s+/g, '_')}_${Date.now().toString().slice(-8)}`
     setWebhookReference(ref)
 
     setTimeout(() => {
@@ -121,14 +122,14 @@ export const AcheteurSpace: React.FC = () => {
           >
             {transactions.map(t => (
               <option key={t.id} value={t.id} className="bg-slate-900 text-white">
-                {t.code} : {t.itemTitle.slice(0, 32)}... [{t.status === 'INITIALISE' ? '🟡 À payer' : '🟢 Déposé'}]
+                {t.code} : {t.itemTitle.slice(0, 32)}... [{t.status === 'INITIALISE' ? '  payer' : ' Déposé'}]
               </option>
             ))}
           </select>
         </div>
 
         <div className="flex items-center gap-2">
-          {!isDepositPending && (
+          {!isDepositPending && !isReadOnlyInspection && (
             <button
               onClick={() => resetTransactionToPendingDeposit(currentTrx.id)}
               className="text-xs font-semibold text-slate-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.09] px-3 py-1.5 rounded-xl border border-white/10 flex items-center gap-1.5 transition-all"
@@ -141,7 +142,7 @@ export const AcheteurSpace: React.FC = () => {
         </div>
       </div>
 
-      {/* BANNIÈRE DÉPÔT CLIENT (Chronicle Luminous Action) */}
+      {/* BANNIRE DPT CLIENT (Chronicle Luminous Action) */}
       {isDepositPending ? (
         <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-amber-500/20 via-amber-600/10 to-amber-500/20 border border-amber-500/40 shadow-2xl backdrop-blur-xl">
           <div className="pointer-events-none absolute -top-20 -left-20 w-80 h-80 bg-amber-500/20 rounded-full blur-3xl" />
@@ -150,7 +151,7 @@ export const AcheteurSpace: React.FC = () => {
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-black text-[10px] uppercase tracking-wider border border-amber-400/30">
-                  Étape 1 Obligatoire
+                  tape 1 Obligatoire
                 </span>
                 <span className="font-mono text-xs text-amber-200">En attente de votre dépôt séquestre</span>
               </div>
@@ -163,8 +164,10 @@ export const AcheteurSpace: React.FC = () => {
             </div>
 
             <button
-              onClick={() => setDepositModalOpen(true)}
-              className="chronicle-shimmer-btn px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-black font-black text-sm shadow-xl shadow-amber-500/25 hover:scale-[1.03] transition-all flex items-center justify-center gap-2 shrink-0"
+              onClick={() => { if (isReadOnlyInspection) return; setDepositModalOpen(true); }}
+              disabled={isReadOnlyInspection}
+              title={isReadOnlyInspection ? 'Mode vrification : action dsactive' : undefined}
+              className="chronicle-shimmer-btn px-6 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 text-black font-black text-sm shadow-xl shadow-amber-500/25 hover:scale-[1.03] transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
             >
               <Lock className="w-4 h-4 stroke-[2.5]" />
               <span>Déposer {currentTrx.totalAmount.toLocaleString()} FCFA</span>
@@ -285,8 +288,10 @@ export const AcheteurSpace: React.FC = () => {
             {isDepositPending && (
               <div className="pt-2">
                 <button
-                  onClick={() => setDepositModalOpen(true)}
-                  className="chronicle-shimmer-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 text-black font-black text-sm shadow-lg shadow-emerald-500/25 transition-all hover:scale-[1.01] flex items-center justify-center gap-2"
+                  onClick={() => { if (isReadOnlyInspection) return; setDepositModalOpen(true); }}
+                  disabled={isReadOnlyInspection}
+                  title={isReadOnlyInspection ? 'Mode vrification : action dsactive' : undefined}
+                  className="chronicle-shimmer-btn w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-400 text-black font-black text-sm shadow-lg shadow-emerald-500/25 transition-all hover:scale-[1.01] flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
                   <Lock className="w-4 h-4 stroke-[2.5]" />
                   <span>Bloquer les fonds en Séquestre ({currentTrx.totalAmount.toLocaleString()} FCFA)</span>
@@ -315,7 +320,7 @@ export const AcheteurSpace: React.FC = () => {
 
             {/* Boutons d'annulation / litige */}
             <div className="flex items-center gap-3 pt-2">
-              {currentTrx.status === 'FONDS_BLOQUES' && (
+              {currentTrx.status === 'FONDS_BLOQUES' && !isReadOnlyInspection && (
                 <button
                   onClick={() => cancelBeforeDeparture(currentTrx.id)}
                   className="px-4 py-2 rounded-xl border border-white/10 hover:bg-white/[0.06] text-slate-300 font-semibold text-xs transition-colors"
@@ -324,7 +329,7 @@ export const AcheteurSpace: React.FC = () => {
                 </button>
               )}
 
-              {(isEnRoute || isArrived) && (
+              {(isEnRoute || isArrived) && !isReadOnlyInspection && (
                 <button
                   onClick={() => setDisputeModalOpen(true)}
                   className="px-4 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-bold text-xs flex items-center gap-1.5 transition-all"
@@ -367,7 +372,7 @@ export const AcheteurSpace: React.FC = () => {
 
                 <div className="flex items-center justify-center gap-3">
                   <span className="font-mono text-4xl font-black tracking-widest text-emerald-400">
-                    {isOtpRevealed ? currentTrx.securityOtp : '••••'}
+                    {isOtpRevealed ? currentTrx.securityOtp : ''}
                   </span>
                   
                   <button
@@ -423,7 +428,7 @@ export const AcheteurSpace: React.FC = () => {
             </div>
           )}
 
-          {/* Si déjà livré */}
+          {/* Transaction livree */}
           {isDelivered && (
             <div className="chronicle-card-emerald rounded-3xl p-6 text-center space-y-3">
               <div className="w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center mx-auto shadow-lg shadow-emerald-500/20">
@@ -444,7 +449,7 @@ export const AcheteurSpace: React.FC = () => {
 
             <div className="space-y-4 relative before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-white/[0.08]">
               
-              {/* Étape 1 : Dépôt */}
+              {/* tape 1 : Dépôt */}
               <div className="flex items-start gap-3 relative">
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                   !isDepositPending ? 'bg-emerald-500 text-black ring-4 ring-emerald-500/20' : 'bg-white/10 text-slate-400'
@@ -459,7 +464,7 @@ export const AcheteurSpace: React.FC = () => {
                 </div>
               </div>
 
-              {/* Étape 2 : Départ */}
+              {/* tape 2 : Départ */}
               <div className="flex items-start gap-3 relative">
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                   currentTrx.departureProof ? 'bg-emerald-500 text-black ring-4 ring-emerald-500/20' : 'bg-white/10 text-slate-400'
@@ -470,7 +475,7 @@ export const AcheteurSpace: React.FC = () => {
                   <h5 className="font-bold text-xs text-white">Départ du Livreur Horodaté</h5>
                   {currentTrx.departureProof ? (
                     <div className="text-[11px] text-slate-400 space-y-1">
-                      <p>Validé à {new Date(currentTrx.departureProof.timestamp).toLocaleTimeString('fr-FR')} • {currentTrx.departureProof.addressText}</p>
+                      <p>Validé à {new Date(currentTrx.departureProof.timestamp).toLocaleTimeString('fr-FR')}  {currentTrx.departureProof.addressText}</p>
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-500">Le coursier n'a pas encore déclaré son départ</p>
@@ -478,7 +483,7 @@ export const AcheteurSpace: React.FC = () => {
                 </div>
               </div>
 
-              {/* Étape 3 : Arrivée */}
+              {/* tape 3 : Arrivée */}
               <div className="flex items-start gap-3 relative">
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                   currentTrx.arrivalProof ? 'bg-emerald-500 text-black ring-4 ring-emerald-500/20' : 'bg-white/10 text-slate-400'
@@ -498,7 +503,7 @@ export const AcheteurSpace: React.FC = () => {
                 </div>
               </div>
 
-              {/* Étape 4 : Déblocage */}
+              {/* tape 4 : Déblocage */}
               <div className="flex items-start gap-3 relative">
                 <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                   isDelivered ? 'bg-emerald-500 text-black ring-4 ring-emerald-500/20' : 'bg-white/10 text-slate-400'
@@ -508,7 +513,7 @@ export const AcheteurSpace: React.FC = () => {
                 <div>
                   <h5 className="font-bold text-xs text-white">Contrôle Physique & Validation OTP</h5>
                   <p className="text-[11px] text-slate-400">
-                    {isDelivered ? 'Livraison réceptionnée avec succès' : 'À effectuer en présence du coursier'}
+                    {isDelivered ? 'Livraison réceptionnée avec succès' : ' effectuer en présence du coursier'}
                   </p>
                 </div>
               </div>
@@ -556,7 +561,7 @@ export const AcheteurSpace: React.FC = () => {
                         : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'
                     }`}
                   >
-                    <span className="block text-base">🌊</span>
+                    <span className="block text-base"></span>
                     <span className="text-xs">Wave</span>
                   </button>
 
@@ -569,7 +574,7 @@ export const AcheteurSpace: React.FC = () => {
                         : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'
                     }`}
                   >
-                    <span className="block text-base">🍊</span>
+                    <span className="block text-base"></span>
                     <span className="text-xs">Orange Money</span>
                   </button>
 
@@ -582,7 +587,7 @@ export const AcheteurSpace: React.FC = () => {
                         : 'border-white/10 bg-white/[0.03] text-slate-400 hover:text-white'
                     }`}
                   >
-                    <span className="block text-base">🟢</span>
+                    <span className="block text-base"></span>
                     <span className="text-xs">Free Money</span>
                   </button>
                 </div>
@@ -758,7 +763,7 @@ export const AcheteurSpace: React.FC = () => {
                   <div className="text-xl font-black text-white font-mono">{currentTrx.code}</div>
                 </div>
                 <div className="sm:text-right">
-                  <span className="text-[10px] text-slate-500 uppercase tracking-widest font-mono">Émis le</span>
+                  <span className="text-[10px] text-slate-500 uppercase tracking-widest font-mono">mis le</span>
                   <div className="font-mono text-slate-300">{new Date(currentTrx.paidAt || currentTrx.createdAt).toLocaleString('fr-FR')}</div>
                 </div>
               </div>
@@ -842,3 +847,11 @@ export const AcheteurSpace: React.FC = () => {
     </div>
   )
 }
+
+
+
+
+
+
+
+

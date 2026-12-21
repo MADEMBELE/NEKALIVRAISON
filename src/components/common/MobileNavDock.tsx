@@ -1,11 +1,11 @@
 import React from 'react'
 import { Store, ShoppingBag, Bike, Scale } from 'lucide-react'
-import { useApp } from '../../context/AppContext'
+import { useApp } from '../../context/useApp'
 
 export const MobileNavDock: React.FC = () => {
-  const { currentRole, setCurrentRole, isStandaloneSeller } = useApp()
+  const { currentRole, setCurrentRole, isStandaloneSeller, isReadOnlyInspection, isAdminUnlocked } = useApp()
 
-  if (isStandaloneSeller) return null
+  if (isStandaloneSeller || isReadOnlyInspection) return null
 
   const items = [
     {
@@ -29,13 +29,13 @@ export const MobileNavDock: React.FC = () => {
       activeColor: 'text-amber-400',
       activeBg: 'bg-amber-500/15 border-amber-500/30'
     },
-    {
+    ...(isAdminUnlocked ? [{
       role: 'ADMIN' as const,
       label: 'Arbitrage',
       icon: Scale,
       activeColor: 'text-indigo-400',
       activeBg: 'bg-indigo-500/15 border-indigo-500/30'
-    }
+    }] : [])
   ]
 
   return (
@@ -43,7 +43,7 @@ export const MobileNavDock: React.FC = () => {
       aria-label="Navigation mobile rôles"
       className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0a0e1c]/90 backdrop-blur-2xl border-t border-white/12 shadow-[0_-10px_30px_rgba(0,0,0,0.6)] px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]"
     >
-      <div className="grid grid-cols-4 gap-1 max-w-md mx-auto">
+      <div className={`grid gap-1 max-w-md mx-auto ${isAdminUnlocked ? 'grid-cols-4' : 'grid-cols-3'}` }>
         {items.map(item => {
           const isActive = currentRole === item.role
           const Icon = item.icon
@@ -74,3 +74,9 @@ export const MobileNavDock: React.FC = () => {
     </nav>
   )
 }
+
+
+
+
+
+

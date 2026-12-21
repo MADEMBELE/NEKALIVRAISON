@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Crown, CheckCircle2, Zap, ShieldCheck, X } from 'lucide-react'
-import { useApp } from '../../context/AppContext'
+import { useApp } from '../../context/useApp'
 
 export const SubscriptionBanner: React.FC = () => {
   const { sellerProfile, updateSellerSubscription } = useApp()
@@ -178,3 +178,4 @@ export const SubscriptionBanner: React.FC = () => {
     </>
   )
 }
+
